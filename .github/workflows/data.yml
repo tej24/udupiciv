@@ -20,7 +20,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,13 +33,18 @@ jobs:
         run: pip install --quiet rasterio==1.4.3 numpy scipy
       - name: Export hex grid
         run: node scripts/hexes.mjs build/hexes.json
-      - name: Sample land rasters
-        env:
-          GDAL_HTTP_MAX_RETRY: '5'
-          GDAL_HTTP_RETRY_DELAY: '3'
-          GDAL_DISABLE_READDIR_ON_OPEN: EMPTY_DIR
-          CPL_VSIL_CURL_ALLOWED_EXTENSIONS: .tif
-        run: python scripts/land/fetch_land.py build/hexes.json data/land.json build/land-report.md
+      - name: Elevation (Copernicus DEM)
+        run: python scripts/land/fetch_land.py dem
+      - name: Land cover (ESA WorldCover)
+        run: python scripts/land/fetch_land.py cover
+      - name: Rainfall (CHIRPS)
+        continue-on-error: true
+        run: python scripts/land/fetch_land.py rain
+      - name: Sea depth (ETOPO1)
+        continue-on-error: true
+        run: python scripts/land/fetch_land.py depth
+      - name: Combine into data/land.json
+        run: python scripts/land/fetch_land.py combine
       - name: Fetch OpenStreetMap layers
         run: python scripts/land/fetch_osm.py data/osm.json build/osm-report.md
       - name: Keep the build reports

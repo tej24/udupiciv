@@ -1,156 +1,149 @@
 """Sample open land rasters for every hex → data/land.json.
 
-Runs in GitHub Actions (needs internet). Sources:
-  * Copernicus DEM GLO-30 (elevation, 30 m)        AWS open data, COG
-  * ESA WorldCover 2021 v200 (land cover, 10 m)     AWS open data, COG
-  * CHIRPS v2.0 annual precipitation (0.05°)        UCSB Climate Hazards Center
-  * ETOPO1 (sea depth, 1 arc-minute)                NOAA via ERDDAP
-
-usage: python fetch_land.py build/hexes.json data/land.json build/land-report.md
+Runs in GitHub Actions (needs internet), one source per step so slow sources are easy to spot:
+  python fetch_land.py dem        Copernicus DEM GLO-30 (elevation, 30 m)          AWS open data
+  python fetch_land.py cover      ESA WorldCover 2021 v200 (land cover, 10 m)     AWS open data
+  python fetch_land.py rain       CHIRPS v2.0 annual precipitation (0.05°)        UCSB Climate Hazards Center
+  python fetch_land.py depth      ETOPO1 sea depth (1 arc-minute)                 NOAA via ERDDAP
+  python fetch_land.py combine    → data/land.json + build/land-report.md
+Each step writes build/<step>.npz; files are downloaded whole with curl into build/cache/.
 """
-import json, math, sys, time, urllib.request, datetime
+import json, math, os, sys, time, subprocess, datetime
 import numpy as np
-import rasterio
-from rasterio.enums import Resampling
-from rasterio.windows import from_bounds
 
-HEXES, OUT, REPORT = sys.argv[1], sys.argv[2], sys.argv[3]
-W, E, S, N = 74.40, 75.50, 12.95, 14.10          # area of interest (lon/lat)
-LOG = []
-def log(*a):
-    s = ' '.join(str(x) for x in a); print(s, flush=True); LOG.append(s)
-
-H = json.load(open(HEXES))
+STEP = sys.argv[1]
+B = 'build'; CACHE = f'{B}/cache'; os.makedirs(CACHE, exist_ok=True)
+W, E, S, N = 74.40, 75.50, 12.95, 14.10
+H = json.load(open(f'{B}/hexes.json'))
 R, KX, KY = H['R_km'], H['kx'], H['ky']
 hexes = H['hexes']
-
-# ---- sample lattice inside one pointy-top hexagon (km offsets) ----
-step = 0.09
-offs = []
-for dy in np.arange(-R, R + 1e-9, step):
-    for dx in np.arange(-R, R + 1e-9, step):
-        if abs(dx) <= math.sqrt(3) / 2 * R and abs(dy) <= R - abs(dx) / math.sqrt(3):
-            offs.append((dx, dy))
-offs = np.array(offs)
-log(f'{len(hexes)} hexes, {len(offs)} sample points per hex')
 lon0 = np.array([h['lon'] for h in hexes]); lat0 = np.array([h['lat'] for h in hexes])
-# x east, y south (km) → lon/lat
-PLON = lon0[:, None] + offs[None, :, 0] / KX
-PLAT = lat0[:, None] - offs[None, :, 1] / KY
-
-class Grid:
-    """A lon/lat grid covering the area of interest at a fixed resolution."""
-    def __init__(self, res, dtype, fill):
-        self.res = res
-        self.h = int(round((N - S) / res)); self.w = int(round((E - W) / res))
-        self.a = np.full((self.h, self.w), fill, dtype=dtype)
-        self.filled = np.zeros((self.h, self.w), bool)
-    def add(self, url, resampling, nodata=None, retries=3):
-        for attempt in range(retries):
-            try:
-                with rasterio.open(url) as src:
-                    b = src.bounds
-                    l, r_, bot, top = max(b.left, W), min(b.right, E), max(b.bottom, S), min(b.top, N)
-                    if l >= r_ or bot >= top: return False
-                    win = from_bounds(l, bot, r_, top, transform=src.transform)
-                    oh, ow = int(round((top - bot) / self.res)), int(round((r_ - l) / self.res))
-                    d = src.read(1, window=win, out_shape=(oh, ow), resampling=resampling)
-                    nd = src.nodata if nodata is None else nodata
-                r0, c0 = int(round((N - top) / self.res)), int(round((l - W) / self.res))
-                oh, ow = min(oh, self.h - r0), min(ow, self.w - c0)
-                d = d[:oh, :ow]
-                ok = np.ones_like(d, bool) if nd is None else (d != nd)
-                tgt = self.a[r0:r0 + oh, c0:c0 + ow]; tgt[ok] = d[ok]
-                self.filled[r0:r0 + oh, c0:c0 + ow] |= ok
-                return True
-            except rasterio.errors.RasterioIOError as e:
-                if 'HTTP response code: 404' in str(e) or 'No such file' in str(e) or 'not recognized' in str(e): return False
-                log(f'  retry {attempt + 1} {url}: {e}'); time.sleep(5 * (attempt + 1))
-        log(f'  gave up on {url}'); return False
-    def sample(self, plon, plat):
-        r = np.clip(((N - plat) / self.res).astype(int), 0, self.h - 1)
-        c = np.clip(((plon - W) / self.res).astype(int), 0, self.w - 1)
-        return self.a[r, c], self.filled[r, c]
-
 land = np.array([h['t'] == 'land' for h in hexes]); ocean = np.array([h['t'] == 'ocean' for h in hexes])
-sources = {}
 
-# ---- 1. Copernicus DEM GLO-30 ----
-dem = Grid(1 / 3600, np.float32, np.nan)
-n = 0
-for la in (12, 13, 14):
-    for lo in (74, 75):
-        name = f'Copernicus_DSM_COG_10_N{la:02d}_00_E{lo:03d}_00_DEM'
-        if dem.add(f'/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/{name}/{name}.tif', Resampling.bilinear): n += 1; log('  DEM tile', name)
-log(f'DEM: {n} tiles, {dem.filled.mean():.0%} of area covered')
-ev, eok = dem.sample(PLON, PLAT)
-ev = np.where(eok, ev, np.nan)
-sources['dem'] = {'tiles': n}
+def log(*a):
+    s = ' '.join(str(x) for x in a); print(s, flush=True)
+    with open(f'{B}/land-log.txt', 'a') as f: f.write(s + '\n')
 
-# ---- 2. ESA WorldCover 2021 v200 ----
-WC = {10: 'tree', 20: 'shrub', 30: 'grass', 40: 'crop', 50: 'built', 60: 'bare', 80: 'water', 90: 'wetland', 95: 'mangrove'}
-wc = Grid(1 / 1200, np.uint8, 0)
-n = 0
-for tile in ('N12E072', 'N12E075'):
-    if wc.add(f'/vsicurl/https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{tile}_Map.tif', Resampling.mode, nodata=0): n += 1; log('  WorldCover tile', tile)
-log(f'WorldCover: {n} tiles, {wc.filled.mean():.0%} of area covered')
-cv, cok = wc.sample(PLON, PLAT)
-sources['worldcover'] = {'tiles': n}
+def lattice(step):
+    o = []
+    for dy in np.arange(-R, R + 1e-9, step):
+        for dx in np.arange(-R, R + 1e-9, step):
+            if abs(dx) <= math.sqrt(3) / 2 * R and abs(dy) <= R - abs(dx) / math.sqrt(3): o.append((dx, dy))
+    o = np.array(o)
+    return lon0[:, None] + o[None, :, 0] / KX, lat0[:, None] - o[None, :, 1] / KY
 
-# ---- 3. CHIRPS annual precipitation, 10-year mean ----
-years, rain_sum = [], None
-rg = Grid(0.05, np.float32, np.nan)
-for y in range(2014, 2024):
-    g = Grid(0.05, np.float32, np.nan)
-    if g.add(f'/vsicurl/https://data.chc.ucsb.edu/products/CHIRPS-2.0/global_annual/tifs/chirps-v2.0.{y}.tif', Resampling.nearest, nodata=-9999):
-        years.append(y); rain_sum = g.a.copy() if rain_sum is None else rain_sum + g.a
-log(f'CHIRPS: years {years}')
-rain = None
-if years:
-    rg.a = rain_sum / len(years); rg.filled[:] = ~np.isnan(rg.a)
-    # bilinear-ish: average the CHIRPS cells under each hex's sample points
-    rv, rok = rg.sample(PLON, PLAT)
-    rain = np.where(rok, rv, np.nan)
-sources['chirps'] = {'years': years}
+def download(url, name):
+    path = f'{CACHE}/{name}'
+    if os.path.exists(path) and os.path.getsize(path) > 0: return path
+    t = time.time()
+    r = subprocess.run(['curl', '-fsSL', '--retry', '4', '--retry-delay', '5', '--connect-timeout', '30', '-o', path, url])
+    if r.returncode != 0:
+        if os.path.exists(path): os.remove(path)
+        log(f'  not available ({r.returncode}): {url}'); return None
+    log(f'  downloaded {name}: {os.path.getsize(path) / 1e6:.1f} MB in {time.time() - t:.0f}s'); return path
 
-# ---- 4. ETOPO1 sea depth via ERDDAP ----
-depth = {}
-try:
-    url = f'https://coastwatch.pfeg.noaa.gov/erddap/griddap/etopo180.json?altitude%5B({S}):1:({N})%5D%5B({W}):1:({E})%5D'
-    with urllib.request.urlopen(url, timeout=120) as r: rows = json.load(r)['table']['rows']
-    et = np.array([[a, b, c] for a, b, c in rows], float)
+def sample_tiles(paths, plon, plat, fill, nodata=None):
+    """Sample many lon/lat points from a set of GeoTIFFs (each point read from the tile that holds it)."""
+    import rasterio
+    from rasterio.windows import from_bounds
+    out = np.full(plon.shape, fill, dtype=float); got = np.zeros(plon.shape, bool)
+    for p in paths:
+        with rasterio.open(p) as src:
+            b = src.bounds
+            l, r_, bot, top = max(b.left, W), min(b.right, E), max(b.bottom, S), min(b.top, N)
+            if l >= r_ or bot >= top: continue
+            from rasterio.windows import Window
+            w0 = from_bounds(l, bot, r_, top, transform=src.transform)
+            win = Window(math.floor(w0.col_off), math.floor(w0.row_off), math.ceil(w0.width) + 1, math.ceil(w0.height) + 1).intersection(Window(0, 0, src.width, src.height))
+            d = src.read(1, window=win)
+            T = src.window_transform(win)
+            nd = src.nodata if nodata is None else nodata
+            m = (plon >= l) & (plon < r_) & (plat > bot) & (plat <= top) & ~got
+            c = ((plon[m] - T.c) / T.a).astype(int); rr = ((plat[m] - T.f) / T.e).astype(int)
+            ok = (c >= 0) & (c < d.shape[1]) & (rr >= 0) & (rr < d.shape[0])
+            v = np.full(c.shape, fill, float); v[ok] = d[rr[ok], c[ok]]
+            if nd is not None: ok &= v != nd
+            sub = out[m]; sub[ok] = v[ok]; out[m] = sub
+            g = got[m]; g[ok] = True; got[m] = g
+            log(f'  sampled {os.path.basename(p)}: {ok.sum()} points')
+    return out, got
+
+t0 = time.time()
+if STEP == 'dem':
+    paths = []
+    for la in (12, 13, 14):
+        for lo in (74, 75):
+            name = f'Copernicus_DSM_COG_10_N{la:02d}_00_E{lo:03d}_00_DEM'
+            p = download(f'https://copernicus-dem-30m.s3.amazonaws.com/{name}/{name}.tif', name + '.tif')
+            if p: paths.append(p)
+    plon, plat = lattice(0.09)
+    v, ok = sample_tiles(paths, plon, plat, np.nan)
+    v[~ok] = np.nan
+    np.savez_compressed(f'{B}/dem.npz', v=v.astype(np.float32), tiles=len(paths))
+    if not paths: sys.exit('no DEM tiles')
+
+elif STEP == 'cover':
+    paths = []
+    for tile in ('N12E072', 'N12E075'):
+        p = download(f'https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{tile}_Map.tif', f'wc_{tile}.tif')
+        if p: paths.append(p)
+    plon, plat = lattice(0.06)
+    v, ok = sample_tiles(paths, plon, plat, 0, nodata=0)
+    np.savez_compressed(f'{B}/cover.npz', v=v.astype(np.uint8), tiles=len(paths))
+    if not paths: sys.exit('no WorldCover tiles')
+
+elif STEP == 'rain':
+    plon, plat = lattice(0.3)
+    acc, years = None, []
+    for y in range(2014, 2024):
+        p = download(f'https://data.chc.ucsb.edu/products/CHIRPS-2.0/global_annual/tifs/chirps-v2.0.{y}.tif', f'chirps_{y}.tif')
+        if not p: continue
+        v, ok = sample_tiles([p], plon, plat, np.nan, nodata=-9999)
+        v[~ok] = np.nan
+        acc = v if acc is None else acc + v; years.append(y)
+        os.remove(p)   # global files are large; keep the runner's disk free
+    np.savez_compressed(f'{B}/rain.npz', v=(acc / len(years)).astype(np.float32) if years else np.zeros(0), years=np.array(years))
+    if not years: sys.exit('no CHIRPS years')
+
+elif STEP == 'depth':
+    import urllib.request
     from scipy.spatial import cKDTree
-    tree = cKDTree(et[:, :2])
-    for k in np.where(ocean)[0]:
-        _, idx = tree.query([lat0[k], lon0[k]])
-        depth[f"{hexes[k]['i']},{hexes[k]['j']}"] = int(round(et[idx, 2]))
-    log(f'ETOPO1: {len(rows)} cells, {len(depth)} ocean hexes')
-except Exception as e:
-    log('ETOPO1 failed:', e)
-sources['etopo'] = {'ocean_hexes': len(depth)}
+    url = f'https://coastwatch.pfeg.noaa.gov/erddap/griddap/etopo180.json?altitude%5B({S}):1:({N})%5D%5B({W}):1:({E})%5D'
+    with urllib.request.urlopen(url, timeout=180) as r: rows = json.load(r)['table']['rows']
+    et = np.array(rows, float)
+    _, idx = cKDTree(et[:, :2]).query(np.c_[lat0, lon0])
+    np.savez_compressed(f'{B}/depth.npz', v=et[idx, 2].astype(np.float32))
+    log(f'  ETOPO1: {len(rows)} cells')
 
-# ---- per-hex summaries ----
-FIELDS = ['elev', 'elev_min', 'elev_max', 'rain'] + [WC[k] for k in WC]
-out = {}
-for k in np.where(land)[0]:
-    e = ev[k]; e = e[~np.isnan(e)]
-    c = cv[k][cok[k]]
-    shares = [int(round(100 * np.mean(c == code))) if len(c) else 0 for code in WC]
-    r = rain[k] if rain is not None else np.array([np.nan]); r = r[~np.isnan(r)]
-    out[f"{hexes[k]['i']},{hexes[k]['j']}"] = [
-        int(round(e.mean())) if len(e) else None, int(round(e.min())) if len(e) else None, int(round(e.max())) if len(e) else None,
-        int(round(r.mean())) if len(r) else None] + shares
-
-# district-wide land cover (all land samples)
-allc = cv[land][cok[land]]
-district = {WC[k]: round(100 * float(np.mean(allc == k)), 1) for k in WC}
-alle = ev[land]; alle = alle[~np.isnan(alle)]
-summary = {'land_cover_pct': district, 'elev_max_m': int(alle.max()) if len(alle) else None, 'elev_mean_m': int(alle.mean()) if len(alle) else None,
-           'rain_mean_mm': int(np.nanmean(rain[land])) if rain is not None else None}
-res = {'generated': datetime.datetime.utcnow().strftime('%Y-%m-%d'), 'fields': FIELDS, 'summary': summary, 'sources': sources, 'hex': out, 'depth': depth}
-json.dump(res, open(OUT, 'w'), separators=(',', ':'))
-log('summary', json.dumps(summary))
-with open(REPORT, 'w') as f:
-    f.write('# land.json build report\n\n```\n' + '\n'.join(LOG) + '\n```\n')
-missing = [s for s, ok in (('dem', sources['dem']['tiles']), ('worldcover', sources['worldcover']['tiles']), ('chirps', len(years))) if not ok]
-if missing: log('MISSING SOURCES:', missing); sys.exit(1)
+elif STEP == 'combine':
+    WC = {10: 'tree', 20: 'shrub', 30: 'grass', 40: 'crop', 50: 'built', 60: 'bare', 80: 'water', 90: 'wetland', 95: 'mangrove'}
+    load = lambda n: np.load(f'{B}/{n}.npz') if os.path.exists(f'{B}/{n}.npz') else None
+    dem, cov, rain, dep = load('dem'), load('cover'), load('rain'), load('depth')
+    FIELDS = ['elev', 'elev_min', 'elev_max', 'rain'] + list(WC.values())
+    out, depth = {}, {}
+    for k in range(len(hexes)):
+        key = f"{hexes[k]['i']},{hexes[k]['j']}"
+        if land[k]:
+            e = dem['v'][k] if dem is not None else np.array([]); e = e[~np.isnan(e)]
+            c = cov['v'][k] if cov is not None else np.array([]); c = c[c > 0]
+            r = rain['v'][k] if rain is not None and rain['v'].size else np.array([]); r = r[~np.isnan(r)]
+            out[key] = [int(round(e.mean())) if e.size else None, int(round(e.min())) if e.size else None, int(round(e.max())) if e.size else None,
+                        int(round(r.mean())) if r.size else None] + [int(round(100 * np.mean(c == code))) if c.size else 0 for code in WC]
+        elif ocean[k] and dep is not None:
+            depth[key] = int(round(float(dep['v'][k])))
+    summary = {}
+    if cov is not None:
+        allc = cov['v'][land]; allc = allc[allc > 0]
+        summary['land_cover_pct'] = {n: round(100 * float(np.mean(allc == c)), 1) for c, n in WC.items()}
+    if dem is not None:
+        alle = dem['v'][land]; alle = alle[~np.isnan(alle)]
+        summary.update(elev_max_m=int(alle.max()), elev_mean_m=int(alle.mean()), elev_median_m=int(np.median(alle)))
+    if rain is not None and rain['v'].size:
+        summary['rain_mean_mm'] = int(np.nanmean(rain['v'][land])); summary['rain_min_hex_mm'] = int(np.nanmin(np.nanmean(rain['v'][land], 1))); summary['rain_max_hex_mm'] = int(np.nanmax(np.nanmean(rain['v'][land], 1)))
+    sources = {'dem_tiles': int(dem['tiles']) if dem is not None else 0, 'worldcover_tiles': int(cov['tiles']) if cov is not None else 0,
+               'chirps_years': [int(y) for y in rain['years']] if rain is not None else [], 'etopo': dep is not None}
+    res = {'generated': datetime.datetime.utcnow().strftime('%Y-%m-%d'), 'fields': FIELDS, 'summary': summary, 'sources': sources, 'hex': out, 'depth': depth}
+    json.dump(res, open('data/land.json', 'w'), separators=(',', ':'))
+    log('summary', json.dumps(summary)); log('sources', json.dumps(sources))
+    with open(f'{B}/land-report.md', 'w') as f: f.write('# land.json build report\n\n```\n' + open(f'{B}/land-log.txt').read() + '```\n')
+log(f'{STEP} done in {time.time() - t0:.0f}s')
