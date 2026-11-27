@@ -6,8 +6,6 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '17 3 1 * *'        # monthly, 03:17 UTC on the 1st
-  push:
-    branches: [data-pipeline]   # iterate on the pipeline without touching main
 
 permissions:
   contents: write
