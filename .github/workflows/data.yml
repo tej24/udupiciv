@@ -1,0 +1,63 @@
+name: Refresh open data
+
+# Downloads open land data (Copernicus DEM, ESA WorldCover, CHIRPS, ETOPO1, OpenStreetMap),
+# samples it onto the hex grid, runs the checks, and commits data/land.json + data/osm.json.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 1 * *'        # monthly, 03:17 UTC on the 1st
+  push:
+    branches: [data-pipeline]   # iterate on the pipeline without touching main
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python packages
+        run: pip install --quiet rasterio==1.4.3 numpy scipy
+      - name: Export hex grid
+        run: node scripts/hexes.mjs build/hexes.json
+      - name: Sample land rasters
+        env:
+          GDAL_HTTP_MAX_RETRY: '5'
+          GDAL_HTTP_RETRY_DELAY: '3'
+          GDAL_DISABLE_READDIR_ON_OPEN: EMPTY_DIR
+          CPL_VSIL_CURL_ALLOWED_EXTENSIONS: .tif
+        run: python scripts/land/fetch_land.py build/hexes.json data/land.json build/land-report.md
+      - name: Fetch OpenStreetMap layers
+        run: python scripts/land/fetch_osm.py data/osm.json build/osm-report.md
+      - name: Keep the build reports
+        if: always()
+        run: mkdir -p data/reports && cp build/*-report.md data/reports/ 2>/dev/null || true
+      - name: Run checks
+        run: node scripts/check.mjs
+      - name: Commit refreshed data
+        if: always()
+        run: |
+          git config user.name "udupiciv-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/land.json data/osm.json data/reports 2>/dev/null || true
+          if git diff --cached --quiet; then echo "No data changes"; exit 0; fi
+          git commit -m "Refresh open land data ($(date -u +%Y-%m-%d))"
+          git push
+      - name: Redeploy the site
+        if: success() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main
