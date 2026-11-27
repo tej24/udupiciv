@@ -5,9 +5,11 @@ import { TER } from './lenses.js';
 export const RES = { fish: ['Fish', '#5fc4e0'], cashew: ['Cashew', '#e0b070'], coconut: ['Coconut', '#8fd070'], areca: ['Arecanut', '#c8d060'], rubber: ['Rubber', '#a0a0a0'], paddy: ['Paddy', '#e6d36a'], granite: ['Granite', '#c9c3d6'], jasmine: ['Jasmine', '#ffffff'], power: ['Power', '#ffd23f'], tiles: ['Clay tiles', '#d9653b'] };
 export const YC = { f: '#b8dd6a', p: '#f0a052', g: '#e8c35a', s: '#7cc3f0', c: '#c49cf0' };
 export const LAYERS = [
-  ['rivers', 'Rivers', 1], ['roads', 'NH 66 highway', 1], ['cities', 'City banners', 1], ['resources', 'Resources', 1],
+  ['rivers', 'Rivers & streams', 1], ['water', 'Lakes & estuaries', 1], ['roads', 'Roads', 1], ['rail', 'Konkan Railway & stations', 1], ['protected', 'Protected areas', 1],
+  ['cities', 'City banners', 1], ['resources', 'Resources', 1],
   ['villages', 'Village borders (zoomed in)', 1], ['taluks', 'Taluk borders', 1], ['wards', 'Udupi city wards (street zoom)', 1], ['grid', 'Hex outlines', 1]
 ];
+const ROADS = { trunk: [5, '#f5e2b0', 6], motorway: [5, '#f5e2b0', 6], primary: [3.5, '#efe0c0', 7], secondary: [2.5, '#e6dccb', 10], tertiary: [1.5, '#d9d2c5', 16] };
 
 export function createRenderer(cv, wrap, W, S, LENS) {
   const ctx = cv.getContext('2d');
@@ -30,17 +32,47 @@ export function createRenderer(cv, wrap, W, S, LENS) {
     for (const hx of W.hexes) {
       const X = sx(hx.x), Y = sy(hx.y); if (X < -m || Y < -m || X > w + m || Y > h + m) continue;
       hexPath(hx, .985);
-      if (hx.ocean) { ctx.fillStyle = nearCoast.has(hx) ? '#14606a' : '#0f4f5a'; ctx.fill(); if (z > 14 && hash(hx.i, hx.j) > .55) { ctx.strokeStyle = 'rgba(180,230,235,.22)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(X - m * .2, Y, m * .25, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); } continue; }
+      if (hx.ocean) { ctx.fillStyle = hx.depth != null ? (hx.depth < 8 ? '#1b7480' : hx.depth < 20 ? '#16656f' : hx.depth < 40 ? '#115662' : '#0c4753') : nearCoast.has(hx) ? '#14606a' : '#0f4f5a'; ctx.fill(); if (z > 14 && hash(hx.i, hx.j) > .55) { ctx.strokeStyle = 'rgba(180,230,235,.22)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(X - m * .2, Y, m * .25, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); } continue; }
       if (hx.foreign) { ctx.fillStyle = '#1d2f2a'; ctx.fill(); continue; }
       ctx.fillStyle = L.col(hx); ctx.fill();
       if (S.lens === 'terrain') { if (hx.forest) { ctx.fillStyle = 'rgba(15,50,25,.38)'; ctx.fill(); if (z > 11) tree(X, Y, m); } if (hx.ter === 'ghats' && z > 9) mount(X, Y, m); }
       if (Ly.grid && z > 7) { ctx.strokeStyle = 'rgba(0,0,0,.16)'; ctx.lineWidth = 1; ctx.stroke(); }
     }
     W.nbr.forEach(n => strokeSet([n], 'rgba(200,220,200,.25)', 1));
-    if (S.lens === 'terrain') { ctx.setLineDash([5, 4]); ctx.strokeStyle = '#5fd0c0'; ctx.lineWidth = 1.5; W.protectedA.forEach(p => { ctx.beginPath(); ctx.arc(sx(p.c[0]), sy(p.c[1]), p.r * z, 0, 7); ctx.stroke(); }); ctx.setLineDash([]); }
+    const landLens = ['terrain', 'cover', 'trees', 'relief'].includes(S.lens);
+    if (Ly.protected && landLens) {
+      ctx.setLineDash([5, 4]); ctx.strokeStyle = '#5fd0c0'; ctx.lineWidth = 1.5;
+      W.protectedA.forEach(p => { ctx.beginPath(); ctx.arc(sx(p.c[0]), sy(p.c[1]), p.r * z, 0, 7); ctx.stroke(); });
+      if (W.protectedP.length) { ctx.beginPath(); W.protectedP.forEach(p => p.rings.forEach(ring)); ctx.stroke(); }
+      ctx.setLineDash([]);
+    }
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    if (Ly.rivers) for (const k in W.rivers) { polyline(W.rivers[k]); ctx.strokeStyle = 'rgba(8,40,60,.5)'; ctx.lineWidth = Math.min(9, Math.max(2, z * .42)); ctx.stroke(); ctx.strokeStyle = '#58b8e0'; ctx.lineWidth = Math.min(6, Math.max(1.2, z * .26)); ctx.stroke(); }
-    if (Ly.roads && z > 5) for (const k in W.highways) { polyline(W.highways[k]); ctx.strokeStyle = 'rgba(255,240,210,.55)'; ctx.lineWidth = Math.min(3, Math.max(1, z * .12)); ctx.setLineDash([Math.min(14, z * .7), Math.min(10, z * .5)]); ctx.stroke(); ctx.setLineDash([]); }
+    const O = W.osm;
+    if (O && Ly.water && z > 8) { ctx.fillStyle = 'rgba(70,150,185,.85)'; ctx.beginPath(); O.water.forEach(o => o.rings.forEach(ring)); ctx.fill(); }
+    if (O && Ly.rivers) {
+      for (const rv of O.rivers) {
+        const big = rv.k === 'river' && rv.n, w = big ? Math.min(7, Math.max(1.4, z * .28)) : rv.k === 'river' ? Math.min(3, z * .12) : rv.k === 'canal' ? 1.2 : Math.min(1.6, z * .06);
+        if (!big && z < (rv.k === 'stream' ? 14 : 10)) continue;
+        polyline(rv.pts); ctx.globalAlpha = rv.out ? .35 : 1; if (big) { ctx.strokeStyle = 'rgba(8,40,60,.45)'; ctx.lineWidth = w + 2; ctx.stroke(); }
+        ctx.strokeStyle = big ? '#58b8e0' : 'rgba(110,190,225,.8)'; ctx.lineWidth = w; ctx.stroke(); ctx.globalAlpha = 1;
+      }
+    } else if (!O && Ly.rivers) for (const k in W.rivers) { polyline(W.rivers[k]); ctx.strokeStyle = 'rgba(8,40,60,.5)'; ctx.lineWidth = Math.min(9, Math.max(2, z * .42)); ctx.stroke(); ctx.strokeStyle = '#58b8e0'; ctx.lineWidth = Math.min(6, Math.max(1.2, z * .26)); ctx.stroke(); }
+    if (O && Ly.roads) {
+      for (const cls of ['tertiary', 'secondary', 'primary', 'trunk', 'motorway']) {
+        const [w0, col, zmin] = ROADS[cls]; if (z < zmin) continue;
+        const w = Math.min(w0, Math.max(1, z * w0 / 28));
+        for (const out of [true, false]) { const list = O.roads.filter(r => r.k === cls && r.out === out); ctx.globalAlpha = out ? .35 : 1;
+        if (cls === 'trunk' || cls === 'primary') { ctx.strokeStyle = 'rgba(40,30,20,.55)'; ctx.lineWidth = w + 2; ctx.beginPath(); list.forEach(r => r.pts.forEach(([x, y], k) => k ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y)))); ctx.stroke(); }
+        ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); list.forEach(r => r.pts.forEach(([x, y], k) => k ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y)))); ctx.stroke();
+        } ctx.globalAlpha = 1;
+      }
+    } else if (!O && Ly.roads && z > 5) for (const k in W.highways) { polyline(W.highways[k]); ctx.strokeStyle = 'rgba(255,240,210,.55)'; ctx.lineWidth = Math.min(3, Math.max(1, z * .12)); ctx.setLineDash([Math.min(14, z * .7), Math.min(10, z * .5)]); ctx.stroke(); ctx.setLineDash([]); }
+    if (O && Ly.rail && z > 5) {
+      ctx.beginPath(); O.rail.forEach(r => r.pts.forEach(([x, y], k) => k ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y))));
+      ctx.strokeStyle = '#1d1d22'; ctx.lineWidth = 3.5; ctx.stroke(); ctx.strokeStyle = '#f2f2f2'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 6]); ctx.stroke(); ctx.setLineDash([]);
+      if (z > 10) for (const st of O.stations) { const X = sx(st.k2[0]), Y = sy(st.k2[1]); ctx.fillStyle = '#f2f2f2'; ctx.strokeStyle = '#1d1d22'; ctx.lineWidth = 2; ctx.fillRect(X - 4, Y - 4, 8, 8); ctx.strokeRect(X - 4, Y - 4, 8, 8); if (z > 15 && st.n) label(st.n + ' stn', X, Y - 9, '11px Inter'); }
+    }
+    if (O && z > 12) for (const lh of O.lighthouses) { const X = sx(lh.k2[0]), Y = sy(lh.k2[1]); ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(X, Y - 9); ctx.lineTo(X - 4, Y + 5); ctx.lineTo(X + 4, Y + 5); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#1d1d22'; ctx.lineWidth = 1.5; ctx.stroke(); }
     if (Ly.villages && (L.lines === 'vill' ? z > 11 : z > 16)) strokeSet(W.vill, 'rgba(255,255,255,.28)', .8);
     if (L.lines === 'gp') strokeSet(W.gps, 'rgba(255,255,255,.55)', z > 11 ? 1.1 : .7);
     if (L.lines === 'ac') strokeSet(W.acs, 'rgba(255,255,255,.9)', 1.6);

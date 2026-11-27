@@ -16,6 +16,8 @@ for (const f of walk(join(root, 'js'))) { try { execFileSync(process.execPath, [
 
 // 2. data files load and have the expected shape
 const G = read('data/geo.json'), U = read('data/units.json'), C = read('data/curated.json'), SRC = read('data/sources.json');
+const opt = f => { try { return read(f); } catch (e) { return null; } };
+const L = opt('data/land.json'), O = opt('data/osm.json');
 ok(U.length === 259, `259 census units (got ${U.length})`);
 ok(G.taluks.length === 7 && G.ac.length === 5, '7 taluks and 5 assembly constituencies');
 ok(new Set(G.gps.map(g => g.c)).size === 156, '156 distinct gram panchayats');
@@ -29,13 +31,31 @@ ok(sum('f') - sum('m') === 615230 - 562131, 'females − males matches 6,15,230 
 ok(U.every(u => u.m + u.f === u.p), 'males + females = population for every unit');
 
 // 4. the hex world preserves every person
-const W = buildWorld(G, U, C);
+const W = buildWorld(G, U, C, L, O);
 const hexPop = W.land.reduce((a, h) => a + h.p, 0);
 ok(Math.abs(hexPop - 1177361) < 0.5, `hexes hold everyone (${hexPop.toFixed(1)})`);
 const lit = 100 * W.T.lit_n / (W.T.p - W.T.k);
 ok(Math.abs(lit - 86.24) < 0.05, `district literacy ≈ 86.24% (got ${lit.toFixed(2)})`);
 ok(Math.round(W.AA.Karkala.p) === 216091, 'Karkala assembly seat = old Karkala block (2,16,091)');
 ok(W.land.length > 1500 && W.land.every(h => h.tk && h.unit), 'every land hex has a taluk and a village');
+
+// 5. open land data, when present
+if (L) {
+  const land = W.land, real = land.filter(h => h.real);
+  ok(real.length === land.length, `every land hex has measured elevation and land cover (${real.length}/${land.length})`);
+  const emax = Math.max(...real.map(h => h.elevMax));
+  ok(emax > 800 && emax < 2000, `highest point in the Western Ghats range (${emax} m)`);
+  ok(real.filter(h => h.elev < 40).length > land.length * .3, 'at least 30% of hexes are low coastal plain');
+  const rain = real.filter(h => h.rainReal).map(h => h.rain);
+  ok(rain.length === 0 || (Math.min(...rain) > 2000 && Math.max(...rain) < 9000), `rainfall within 2,000–9,000 mm (${rain.length ? Math.min(...rain) + '–' + Math.max(...rain) : 'not present'})`);
+  ok(Object.keys(L.depth).length > 500, 'sea depth for the ocean hexes');
+}
+if (O) {
+  const names = new Set(O.rivers.filter(r => r.k === 'river').map(r => r.n));
+  ok(['Sita', 'Varahi', 'Chakra'].every(n => names.has(n)), 'OSM has the Sita, Varahi and Chakra rivers');
+  ok(O.roads.some(r => /NH ?66/.test(r.ref)), 'OSM has NH 66');
+  ok(O.stations.some(s => s.n === 'Udupi') && O.stations.some(s => s.n === 'Kundapura'), 'OSM has Udupi and Kundapura stations');
+}
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

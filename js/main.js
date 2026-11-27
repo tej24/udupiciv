@@ -16,9 +16,10 @@ async function load(name) { const r = await fetch(`data/${name}.json`); if (!r.o
 
 (async () => {
   let G, U, C, SRC;
-  try { [G, U, C, SRC] = await Promise.all(['geo', 'units', 'curated', 'sources'].map(load)); }
+  let L = null, O = null;
+  try { [G, U, C, SRC] = await Promise.all(['geo', 'units', 'curated', 'sources'].map(load)); [L, O] = await Promise.all(['land', 'osm'].map(n => load(n).catch(() => null))); }
   catch (e) { $('#loading').textContent = 'The map data could not be loaded. Reload the page to try again.'; return; }
-  const W = buildWorld(G, U, C), LENS = makeLenses(W);
+  const W = buildWorld(G, U, C, L, O), LENS = makeLenses(W);
   let layers = Object.fromEntries(LAYERS.map(([k, , d]) => [k, !!d]));
   try { Object.assign(layers, JSON.parse(localStorage.getItem('udupiciv.layers') || '{}')); } catch (e) { }
   const S = { lens: 'terrain', view: { s: 8, ox: 0, oy: 0 }, layers, sel: null, selU: null, selArea: null };
@@ -51,7 +52,7 @@ async function load(name) { const r = await fetch(`data/${name}.json`); if (!r.o
     quick.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === S.lens));
     more.value = QUICK.includes(S.lens) ? '' : S.lens;
     const L = LENS[S.lens];
-    $('#lsum').innerHTML = `<b>${L.n} lens <span class="chip ${L.chip}">${L.chip === 'real' ? 'census / KGIS' : 'modeled'}</span></b>`;
+    $('#lsum').innerHTML = `<b>${L.n} lens <span class="chip ${L.chip}">${L.chip === 'real' ? 'real data' : 'modeled'}</span></b>`;
     $('#lbody').innerHTML = L.legend();
     mini.refresh(); R.draw(); writeHash(S, R);
   }

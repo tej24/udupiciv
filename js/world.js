@@ -1,12 +1,14 @@
 // Builds the hex world: KGIS geometry + census units → hexes with people, terrain and admin lookups.
-import { P, INV, prep, findIn, inAny, ringArea, centroid, minD, lineD, hash, fbm, nearest, pct } from './util.js';
+import { P, INV, prep, findIn, inAny, inBB, ringArea, centroid, minD, lineD, hash, fbm, nearest, pct } from './util.js';
+
+export const COVER = ['tree', 'shrub', 'grass', 'crop', 'built', 'bare', 'water', 'wetland', 'mangrove'];
 
 export const R = 0.9, HW = Math.sqrt(3) * R, HH = 1.5 * R, AREA = 2.598 * R * R;
 export const T2B = { Kundapura: 'Kundapura', Bainduru: 'Kundapura', Udupi: 'Udupi', Brahmavara: 'Udupi', Kapu: 'Udupi', Karkala: 'Karkal', Hebri: 'Karkal' };
 export const BN = { Kundapura: 'Kundapura', Udupi: 'Udupi', Karkal: 'Karkala' };
 const F = ['p', 'k', 'lit_n', 'tw', 'farm_n', 'hh', 'm', 'f', 'sc', 'st', 'cl', 'al', 'hi', 'ot'];
 
-export function buildWorld(G, units, cur) {
+export function buildWorld(G, units, cur, L = null, O = null) {
   const W = { R, HW, HH, AREA };
   W.distR = G.district.map(r => r.map(P));
   W.tal = prep(G.taluks); W.nbr = prep(G.neighbors); W.gps = prep(G.gps); W.hob = prep(G.hobli);
@@ -31,11 +33,31 @@ export function buildWorld(G, units, cur) {
   units.forEach(u => { const rings = u.polys.flatMap(v => v.rings); u.ak = rings.reduce((a, r) => a + ringArea(r), 0); u.xy = centroid(rings); u.area = u.a > 0 ? u.a : u.ak; });
   W.gpUnits = {}; units.forEach(u => { if (u.gp && u.rural) (W.gpUnits[u.gp] = W.gpUnits[u.gp] || []).push(u); });
 
-  // curated layers
-  W.rivers = Object.fromEntries(Object.entries(cur.rivers).map(([k, v]) => [k, v.map(P)]));
-  W.highways = Object.fromEntries(Object.entries(cur.highways).map(([k, v]) => [k, v.map(P)]));
-  W.protectedA = cur.protected.map(p => ({ n: p.n, c: P(p.ll), r: p.r }));
+  // rivers, roads, protected areas: OpenStreetMap when available, otherwise the hand-curated layer
   W.cities = cur.cities.map(c => ({ ...c, k: P(c.ll) }));
+  W.real = !!L; W.osmOn = !!O;
+  if (O) {
+    const distR0 = G.district.map(r => r.map(P));
+    const pl = list => list.map(o => { const pts = o.pts.map(P), m = pts[Math.floor(pts.length / 2)]; return { ...o, pts, out: !inAny(m[0], m[1], distR0) }; });
+    W.osm = {
+      rivers: pl(O.rivers), roads: pl(O.roads), rail: pl(O.rail),
+      water: prep(O.water), beaches: prep(O.beaches),
+      stations: O.stations.map(s => ({ ...s, k2: P(s.ll) })), lighthouses: O.lighthouses.map(s => ({ ...s, k2: P(s.ll) })), harbours: O.harbours.map(s => ({ ...s, k2: P(s.ll) }))
+    };
+    W.rivers = Object.fromEntries(O.rivers.filter(r => r.k === 'river' && r.n).map((r, i) => [r.n + '#' + i, r.pts.map(P)]));
+    const osmProt = prep(O.protected);
+    // keep curated rings only for protected areas OpenStreetMap lacks
+    const has = n => osmProt.some(p => p.n.toLowerCase().includes(n));
+    W.protectedA = cur.protected.filter(p => !has(p.n.split(' ')[0].toLowerCase())).map(p => ({ n: p.n + ' (approximate)', c: P(p.ll), r: p.r }));
+    W.protectedP = osmProt;
+  } else {
+    W.rivers = Object.fromEntries(Object.entries(cur.rivers).map(([k, v]) => [k, v.map(P)]));
+    W.highways = Object.fromEntries(Object.entries(cur.highways).map(([k, v]) => [k, v.map(P)]));
+    W.protectedA = cur.protected.map(p => ({ n: p.n, c: P(p.ll), r: p.r }));
+    W.protectedP = [];
+  }
+  const LF = L ? Object.fromEntries(L.fields.map((f, i) => [f, i])) : null;
+  W.landMeta = L ? { generated: L.generated, summary: L.summary, sources: L.sources } : null;
 
   // hex grid
   const Wd = P([75.5, 14])[0], H = P([0, 12.96])[1];
@@ -44,19 +66,40 @@ export function buildWorld(G, units, cur) {
     const x = i * HW + (j % 2 ? HW / 2 : 0), y = j * HH, [lon, lat] = INV(x, y), h = { x, y, lon, lat, i, j };
     if (inAny(x, y, W.distR)) {
       h.inside = 1;
-      const dC = minD(x, y, W.coastP), dE = minD(x, y, W.crestP), t = dC / (dC + dE + .01); h.t = t;
-      let e = 10 + 880 * Math.pow(t, 2.3) + (fbm(x, y) - .5) * (30 + 380 * t);
-      let rv = null, rd = 9; for (const k in W.rivers) { const d = lineD(x, y, W.rivers[k]); if (d < rd) { rd = d; rv = k; } }
-      if (rd < .75) { h.river = rv; e *= .65; }
-      h.elev = Math.max(3, Math.round(e));
-      h.prot = W.protectedA.find(p => Math.hypot(x - p.c[0], y - p.c[1]) < p.r)?.n || null;
-      h.ter = dC < 1.2 ? 'coast' : h.elev < 38 ? 'paddy' : h.elev < 160 ? 'laterite' : h.elev < 520 ? 'hills' : 'ghats';
-      h.forest = !!h.prot || (h.ter === 'hills' && fbm(x + 40, y) > .38) || h.ter === 'ghats';
-      h.rain = Math.round(3900 + 2600 * Math.pow(t, 1.4) + (fbm(x + 9, y + 3) - .5) * 400);
+      const dC = minD(x, y, W.coastP), dE = minD(x, y, W.crestP), t = dC / (dC + dE + .01); h.t = t; h.dC = dC;
+      let rv = null, rd = 9; for (const k in W.rivers) { const d = lineD(x, y, W.rivers[k]); if (d < rd) { rd = d; rv = k.split('#')[0]; } }
+      if (rd < (O ? .5 : .75)) h.river = rv;
+      h.prot = W.protectedP.find(p => inBB(x, y, p.bb) && inAny(x, y, p.rings))?.n || W.protectedA.find(p => Math.hypot(x - p.c[0], y - p.c[1]) < p.r)?.n || null;
+      const rec = L && L.hex[i + ',' + j];
+      if (rec && rec[LF.elev] != null) {
+        // measured: Copernicus DEM elevation, ESA WorldCover shares, CHIRPS rainfall
+        h.real = 1; h.elev = rec[LF.elev]; h.elevMin = rec[LF.elev_min]; h.elevMax = rec[LF.elev_max];
+        h.cover = {}; for (const k of COVER) h.cover[k] = rec[LF[k]] || 0;
+        h.rain = rec[LF.rain] ?? Math.round(3900 + 2600 * Math.pow(t, 1.4));
+        h.rainReal = rec[LF.rain] != null;
+        const c = h.cover, relief = h.elevMax - h.elevMin;
+        h.ter = c.water >= 50 ? 'water' : c.mangrove >= 15 ? 'mangrove' : c.built >= 25 ? 'urban'
+          : (h.elev >= 450 || h.elevMax >= 800) ? 'ghats'
+          : (h.elev >= 150 || relief >= 180) ? 'hills'
+          : (dC < 1.2 && h.elev < 12) ? 'coast'
+          : h.elev < 40 ? 'paddy'
+          : (c.grass + c.crop + c.bare + c.shrub >= 12) ? 'laterite' : 'woods';
+        h.forest = !!h.prot || (c.tree >= 80 && h.elev >= 120);
+        h.dom = COVER.reduce((a, k) => c[k] > c[a] ? k : a, 'tree');
+        const open = COVER.filter(k => k !== 'tree').reduce((a, k) => c[k] > c[a] ? k : a, 'grass');
+        h.lc = c.tree >= 90 ? 'dense' : c.tree >= 80 ? 'trees' : open;
+      } else {
+        let e = 10 + 880 * Math.pow(t, 2.3) + (fbm(x, y) - .5) * (30 + 380 * t);
+        if (h.river) e *= .65;
+        h.elev = Math.max(3, Math.round(e));
+        h.ter = dC < 1.2 ? 'coast' : h.elev < 38 ? 'paddy' : h.elev < 160 ? 'laterite' : h.elev < 520 ? 'hills' : 'ghats';
+        h.forest = !!h.prot || (h.ter === 'hills' && fbm(x + 40, y) > .38) || h.ter === 'ghats';
+        h.rain = Math.round(3900 + 2600 * Math.pow(t, 1.4) + (fbm(x + 9, y + 3) - .5) * 400);
+      }
       h.tk = findIn(W.tal, x, y)?.n || null; h.hob = findIn(W.hob, x, y)?.n || null;
       h.ac = findIn(W.acs, x, y) || null; h.gp = findIn(W.gps, x, y)?.c || null;
       const v = findIn(W.vill, x, y); h.u = v ? v.u : -1;
-    } else { const nb = findIn(W.nbr, x, y); if (nb) h.foreign = nb.n; else h.ocean = 1; }
+    } else { const nb = findIn(W.nbr, x, y); if (nb) h.foreign = nb.n; else { h.ocean = 1; const d = L && L.depth[i + ',' + j]; if (d != null && d < 0) h.depth = -d; } }
     hexes.push(h);
   }
   const land = hexes.filter(h => h.inside), assigned = land.filter(h => h.u >= 0);
@@ -78,7 +121,7 @@ export function buildWorld(G, units, cur) {
   // resources: named real sites + what the terrain typically holds
   const oceanH = hexes.filter(h => h.ocean);
   cur.resources.forEach(([r, ll]) => { const [x, y] = P(ll); const h = nearest(x, y, r === 'fish' ? oceanH : land); if (h) { h.res = r; h.resNamed = 1; } });
-  land.forEach(h => { if (h.res || hash(h.i * 1.7, h.j * 2.3) > .06) return; h.res = { coast: 'coconut', paddy: 'paddy', laterite: hash(h.i, h.j) > .5 ? 'cashew' : 'coconut', hills: h.forest ? 'rubber' : 'areca', ghats: null }[h.ter]; });
+  land.forEach(h => { if (h.res || hash(h.i * 1.7, h.j * 2.3) > .06) return; h.res = { coast: 'coconut', paddy: 'paddy', laterite: hash(h.i, h.j) > .5 ? 'cashew' : 'coconut', woods: hash(h.i, h.j) > .5 ? 'areca' : 'cashew', hills: h.forest ? 'rubber' : 'areca', ghats: null, water: null, mangrove: null, urban: null }[h.ter]; });
 
   W.hexes = hexes; W.land = land;
   W.byIJ = new Map(hexes.map(h => [h.i + ',' + h.j, h]));

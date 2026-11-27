@@ -13,7 +13,7 @@ export function createModal(root, W, I) {
   function almanac(sources) {
     const st = { real: 'Census / KGIS / official', modeled: 'Modeled or hand-curated' };
     open('Almanac: sources and caveats', `
-      <p>Every number on the map comes from one of these sources. Items marked <span class="chip model">modeled</span> are illustrative and will be replaced with measured open data in the next phase.</p>
+      <p>Every number on the map comes from one of these sources. Items marked <span class="chip model">modeled</span> are hand-placed or illustrative. Open land data is refreshed monthly by a GitHub Actions workflow.</p>
       ${['real', 'modeled'].map(s => `<h4>${st[s]}</h4>` + sources.filter(x => x.status === s).map(x => `<section class="src"><b>${esc(x.title)}</b><div class="note">${esc(x.publisher)} · ${esc(x.vintage)}</div><ul>${x.used_for.map(u => `<li>${esc(u)}</li>`).join('')}</ul>${x.caveats ? `<p class="note">${esc(x.caveats)}</p>` : ''}</section>`).join('')).join('')}
       <h4>How hexes get people</h4><p>Each 2.1 km² hex belongs to the KGIS village polygon under its centre. A village's 2011 count is shared evenly across its hexes; villages smaller than one hex go to the hex at their centre. Totals still add up to exactly 11,77,361.</p>`);
   }

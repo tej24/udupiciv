@@ -1,6 +1,7 @@
 // Inspector panel: a hex, a census unit (village/town), or an area (panchayat, hobli, taluk, constituency).
 import { fmt, pct, esc, ringArea, nearest } from '../util.js';
 import { TER } from '../lenses.js';
+const COVERN = { tree: 'trees', shrub: 'shrub', grass: 'grass', crop: 'crops', built: 'built-up', bare: 'bare', water: 'water', wetland: 'wetland', mangrove: 'mangrove' };
 import { RES } from '../render.js';
 
 export const WK = [['cl', 'Cultivators', '#b8dd6a'], ['al', 'Farm labourers', '#e6d36a'], ['hi', 'Household industry', '#f0a052'], ['ot', 'Other work', '#7cc3f0']];
@@ -31,12 +32,15 @@ export function createInspector(el, W, S, R, ctx) {
   function inspect(h) {
     S.sel = h; S.selArea = null;
     const ll = `${h.lat.toFixed(3)}°N, ${h.lon.toFixed(3)}°E`;
-    if (!h.inside) { S.selU = null; R.draw(); el.innerHTML = `<p><b style="color:var(--ink)">${h.ocean ? 'Arabian Sea' : esc(h.foreign) + ' district'}</b><br>${ll}${h.res === 'fish' ? '<br>Fishing grounds off the harbours' : ''}</p>`; ctx.changed(); return; }
+    if (!h.inside) { S.selU = null; R.draw(); el.innerHTML = `<p><b style="color:var(--ink)">${h.ocean ? 'Arabian Sea' : esc(h.foreign) + ' district'}</b><br>${ll}${h.depth != null ? `<br>About ${fmt(h.depth)} m deep (ETOPO1)` : ''}${h.res === 'fish' ? '<br>Fishing grounds off the harbours' : ''}</p>`; ctx.changed(); return; }
     const u = h.unit; S.selU = u; R.draw();
     el.innerHTML = unitHTML(u, h) + `<dl class="sub">
       <dt>This hex</dt><dd>${ll}</dd><dt>People in hex</dt><dd>~${fmt(h.p)} in ${W.AREA.toFixed(1)} km²</dd>
-      <dt>Terrain</dt><dd>${TER[h.ter][1]}${h.forest ? ', forested' : ''}</dd>
-      <dt>Elevation · rain</dt><dd>~${fmt(h.elev)} m · ~${fmt(h.rain)} mm <span class="chip model">model</span></dd>
+      <dt>Terrain</dt><dd>${TER[h.ter][1]}${h.forest ? ', dense forest' : ''}</dd>
+      ${h.real ? `<dt>Elevation</dt><dd>${fmt(h.elev)} m <span class="note">(${fmt(h.elevMin)}–${fmt(h.elevMax)})</span></dd>
+      <dt>Rainfall</dt><dd>${fmt(h.rain)} mm/yr${h.rainReal ? '' : ' <span class="chip model">model</span>'}</dd>
+      <dt>Land cover</dt><dd>${Object.entries(h.cover).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${COVERN[k]} ${v}%`).join(', ')}</dd>`
+      : `<dt>Elevation · rain</dt><dd>~${fmt(h.elev)} m · ~${fmt(h.rain)} mm <span class="chip model">model</span></dd>`}
       ${h.river ? `<dt>River</dt><dd>${esc(h.river)}</dd>` : ''}${h.prot ? `<dt>Protected</dt><dd>${esc(h.prot)}</dd>` : ''}
       ${h.res ? `<dt>Resource</dt><dd>${RES[h.res][0]}${h.resNamed ? ' (known site)' : ' (typical here)'}</dd>` : ''}</dl>`;
     ctx.changed();

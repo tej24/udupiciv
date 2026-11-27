@@ -93,25 +93,76 @@
   "caveats": ""
  },
  {
-  "id": "modeled_terrain",
-  "title": "Modeled terrain, elevation and rainfall",
-  "publisher": "udupiciv",
-  "vintage": "—",
-  "status": "modeled",
+  "id": "copernicus_dem",
+  "title": "Copernicus DEM GLO-30",
+  "publisher": "European Space Agency / Copernicus Programme (AWS Open Data)",
+  "vintage": "2021 release (data 2011–2015)",
+  "status": "real",
   "used_for": [
-   "Terrain, Relief and Rainfall lenses"
+   "Relief lens; elevation (mean, min, max) for every hex",
+   "Terrain classes: coastal plain, laterite plateau, hills, Western Ghats"
   ],
-  "caveats": "A smooth coast-to-Western-Ghats gradient with noise, anchored to the district rainfall normal. Illustrative only; replaced by 30 m elevation, ESA WorldCover land cover and IMD rainfall in phase 2."
+  "caveats": "30 m surface model sampled on a 90 m lattice inside each hex. It measures the top of trees and buildings, not bare ground. Highest hex point: 1,498 m."
+ },
+ {
+  "id": "esa_worldcover",
+  "title": "ESA WorldCover 2021 v200",
+  "publisher": "European Space Agency (AWS Open Data), CC BY 4.0",
+  "vintage": "2021",
+  "status": "real",
+  "used_for": [
+   "Land cover, Tree cover and Built-up lenses",
+   "Water, mangrove and built-up terrain classes"
+  ],
+  "caveats": "10 m land cover sampled on a 60 m lattice. It counts coconut, areca and cashew plantations as trees, so tree cover (84% of the district) reads much higher than recorded forest cover (about 64%)."
+ },
+ {
+  "id": "chirps3",
+  "title": "CHIRPS v3.0 annual precipitation",
+  "publisher": "Climate Hazards Center, UC Santa Barbara",
+  "vintage": "2015–2024 mean",
+  "status": "real",
+  "used_for": [
+   "Rainfall lens and the rainfall shown for each hex"
+  ],
+  "caveats": "0.05° (about 5.5 km) satellite-and-gauge estimate. The ten-year mean (4,068–7,664 mm by hex, 5,733 mm on average) is higher than the district's official 4,285 mm normal: the hex average is pulled up by the Ghats, and the decade includes very wet monsoons."
+ },
+ {
+  "id": "etopo1",
+  "title": "ETOPO1 global relief",
+  "publisher": "NOAA National Centers for Environmental Information (via ERDDAP)",
+  "vintage": "ETOPO1",
+  "status": "real",
+  "used_for": [
+   "Sea depth shading and depth shown for ocean hexes"
+  ],
+  "caveats": "1 arc-minute (about 1.8 km); coarse near the shore."
+ },
+ {
+  "id": "osm",
+  "title": "OpenStreetMap",
+  "publisher": "© OpenStreetMap contributors, ODbL 1.0",
+  "vintage": "fetched monthly by the data workflow",
+  "status": "real",
+  "used_for": [
+   "Rivers and streams, lakes and estuaries",
+   "NH 66, NH 169A and state highways down to tertiary roads",
+   "Konkan Railway line, stations and lighthouses",
+   "Mookambika Wildlife Sanctuary boundary"
+  ],
+  "caveats": "Volunteer-mapped; coverage of small streams and roads varies. Geometry simplified to about 20 m."
  },
  {
   "id": "curated_layers",
-  "title": "Hand-curated rivers, highway, protected areas, resources and city banners",
+  "title": "Hand-curated landmarks, resources and two protected areas",
   "publisher": "udupiciv",
   "vintage": "—",
   "status": "modeled",
   "used_for": [
-   "River and NH 66 lines, protected-area rings, resource icons, city banners and yields"
+   "City banners and yields",
+   "Resource icons",
+   "Someshwara Wildlife Sanctuary and the Kudremukh National Park edge (approximate rings, not in OpenStreetMap)"
   ],
-  "caveats": "Approximate positions. Named resource sites are real places; scattered coconut/cashew/areca/paddy icons show what is typical for the terrain. Yields are a game-style score, not measurements. Replaced with OpenStreetMap and other open data in phase 2."
+  "caveats": "Approximate positions. Named resource sites are real places; scattered coconut, cashew, areca and paddy icons show what is typical for the terrain. Yields are a game-style score, not measurements."
  }
 ]
