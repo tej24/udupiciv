@@ -18,6 +18,7 @@ Q = f"""[out:json][timeout:300];
   way["natural"="beach"]({BB});
   way["boundary"="protected_area"]({BB}); relation["boundary"="protected_area"]({BB});
   way["leisure"="nature_reserve"]({BB}); relation["leisure"="nature_reserve"]({BB});
+  way["boundary"="national_park"]({BB}); relation["boundary"="national_park"]({BB});
   way["highway"~"^(motorway|trunk|primary|secondary|tertiary)$"]({BB});
   way["railway"="rail"]({BB});
   node["railway"~"^(station|halt)$"]({BB});
@@ -82,7 +83,7 @@ for el in data['elements']:
     elif t.get('natural') == 'beach':
         rs = [r for r in rings_of(el) if len(r) >= 4]
         if rs: out['beaches'].append({'n': name, 'rings': rs})
-    elif t.get('boundary') == 'protected_area' or t.get('leisure') == 'nature_reserve':
+    elif t.get('boundary') in ('protected_area', 'national_park') or t.get('leisure') == 'nature_reserve':
         rs = [r for r in rings_of(el, 0.06) if len(r) >= 4]
         if rs: out['protected'].append({'n': name, 'k': t.get('protect_class', '') or t.get('leisure', ''), 'rings': rs})
     elif t.get('highway') and 'geometry' in el:
