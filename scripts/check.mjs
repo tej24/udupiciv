@@ -1,0 +1,41 @@
+// Data and code checks run in CI before every deploy: node scripts/check.mjs
+// Builds the same world the browser builds and asserts that the census still adds up.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { buildWorld } from '../js/world.js';
+
+const root = new URL('..', import.meta.url).pathname;
+const read = f => JSON.parse(readFileSync(join(root, f), 'utf8'));
+let failed = 0;
+const ok = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'}  ${msg}`); if (!cond) failed++; };
+
+// 1. every JS file parses
+const walk = d => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith('.js') || p.endsWith('.mjs') ? [p] : []; });
+for (const f of walk(join(root, 'js'))) { try { execFileSync(process.execPath, ['--check', f]); ok(true, `syntax ${f.slice(root.length)}`); } catch (e) { ok(false, `syntax ${f.slice(root.length)}: ${e.stderr}`); } }
+
+// 2. data files load and have the expected shape
+const G = read('data/geo.json'), U = read('data/units.json'), C = read('data/curated.json'), SRC = read('data/sources.json');
+ok(U.length === 259, `259 census units (got ${U.length})`);
+ok(G.taluks.length === 7 && G.ac.length === 5, '7 taluks and 5 assembly constituencies');
+ok(new Set(G.gps.map(g => g.c)).size === 156, '156 distinct gram panchayats');
+ok(SRC.every(s => s.id && s.title && s.publisher && s.status && Array.isArray(s.used_for)), 'every source has id, title, publisher, status and uses');
+
+// 3. census totals match the published Udupi figures
+const sum = f => U.reduce((a, u) => a + u[f], 0);
+ok(sum('p') === 1177361, `population 11,77,361 (got ${sum('p')})`);
+ok(sum('hh') === 253078, `households 2,53,078 (got ${sum('hh')})`);
+ok(sum('f') - sum('m') === 615230 - 562131, 'females − males matches 6,15,230 − 5,62,131');
+ok(U.every(u => u.m + u.f === u.p), 'males + females = population for every unit');
+
+// 4. the hex world preserves every person
+const W = buildWorld(G, U, C);
+const hexPop = W.land.reduce((a, h) => a + h.p, 0);
+ok(Math.abs(hexPop - 1177361) < 0.5, `hexes hold everyone (${hexPop.toFixed(1)})`);
+const lit = 100 * W.T.lit_n / (W.T.p - W.T.k);
+ok(Math.abs(lit - 86.24) < 0.05, `district literacy ≈ 86.24% (got ${lit.toFixed(2)})`);
+ok(Math.round(W.AA.Karkala.p) === 216091, 'Karkala assembly seat = old Karkala block (2,16,091)');
+ok(W.land.length > 1500 && W.land.every(h => h.tk && h.unit), 'every land hex has a taluk and a village');
+
+console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
+process.exit(failed ? 1 : 0);

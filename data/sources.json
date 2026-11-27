@@ -1,0 +1,117 @@
+[
+ {
+  "id": "census_pca",
+  "title": "District Census Handbook, Udupi — Part XII-B, Village and Town wise Primary Census Abstract",
+  "publisher": "Directorate of Census Operations, Karnataka (Census of India 2011)",
+  "vintage": "Census 2011",
+  "status": "real",
+  "used_for": [
+   "Population, households, sex ratio, literacy, SC/ST and workers for 233 villages, 16 census towns, 4 statutory towns and 6 Udupi CMC outgrowths",
+   "Density, Literacy and Farm work lenses; Inspector; Census explorer; top-bar totals"
+  ],
+  "caveats": "2011 is the latest published census. Literacy = literates ÷ population aged 7+. Farm work = cultivators + agricultural labourers (main + marginal) ÷ all workers."
+ },
+ {
+  "id": "kgis_admin",
+  "title": "KGIS administrative boundaries: state, district, taluk, hobli",
+  "publisher": "Karnataka Geographic Information System (KGIS), Government of Karnataka",
+  "vintage": "KGIS download, 2026",
+  "status": "real",
+  "used_for": [
+   "District outline, 7 taluks, 10 hoblis, neighbouring districts",
+   "Taluks lens and taluk table"
+  ],
+  "caveats": "Simplified to ~40 m. Projected from WGS 84 / UTM 43N."
+ },
+ {
+  "id": "kgis_village",
+  "title": "KGIS village and town polygons, Udupi",
+  "publisher": "KGIS, Government of Karnataka",
+  "vintage": "KGIS download, 2026",
+  "status": "real",
+  "used_for": [
+   "Joined to the census by LGD village code (all 249 villages and census towns match)",
+   "Each hex takes the village under its centre"
+  ],
+  "caveats": "Statutory-town and CMC-outgrowth polygons are mapped to their census records by name."
+ },
+ {
+  "id": "kgis_gp",
+  "title": "KGIS gram panchayat boundaries, Udupi",
+  "publisher": "KGIS, Government of Karnataka",
+  "vintage": "KGIS download, 2026",
+  "status": "real",
+  "used_for": [
+   "Panchayats lens (156 gram panchayats, 167 polygons)",
+   "Panchayat totals in the Inspector"
+  ],
+  "caveats": "Panchayat populations are sums of their 2011 villages."
+ },
+ {
+  "id": "kgis_wards",
+  "title": "KGIS Udupi CMC town boundary and 35 wards",
+  "publisher": "KGIS, Government of Karnataka",
+  "vintage": "KGIS download, 2026",
+  "status": "real",
+  "used_for": [
+   "Ward outlines and names at street zoom"
+  ],
+  "caveats": "2011 ward-level counts are not mapped, since current ward numbering may differ from 2011."
+ },
+ {
+  "id": "kgis_ac_pc",
+  "title": "KGIS assembly and parliamentary constituency boundaries",
+  "publisher": "KGIS, Government of Karnataka",
+  "vintage": "2008 delimitation",
+  "status": "real",
+  "used_for": [
+   "Constituencies lens and table"
+  ],
+  "caveats": "Populations are 2011 residents re-aggregated inside each boundary, not electors."
+ },
+ {
+  "id": "dic_profile",
+  "title": "Udupi district industrial profile",
+  "publisher": "District Industries Centre, Udupi / MSME-DI",
+  "vintage": "2016 profile",
+  "status": "real",
+  "used_for": [
+   "Normal annual rainfall (4,285 mm)",
+   "UPCL thermal plant capacity (2×600 MW)"
+  ],
+  "caveats": ""
+ },
+ {
+  "id": "udupi_nic",
+  "title": "Udupi district website and Wikipedia",
+  "publisher": "udupi.nic.in; Wikipedia",
+  "vintage": "accessed 2026",
+  "status": "real",
+  "used_for": [
+   "Coastline length (98 km)"
+  ],
+  "caveats": ""
+ },
+ {
+  "id": "modeled_terrain",
+  "title": "Modeled terrain, elevation and rainfall",
+  "publisher": "udupiciv",
+  "vintage": "—",
+  "status": "modeled",
+  "used_for": [
+   "Terrain, Relief and Rainfall lenses"
+  ],
+  "caveats": "A smooth coast-to-Western-Ghats gradient with noise, anchored to the district rainfall normal. Illustrative only; replaced by 30 m elevation, ESA WorldCover land cover and IMD rainfall in phase 2."
+ },
+ {
+  "id": "curated_layers",
+  "title": "Hand-curated rivers, highway, protected areas, resources and city banners",
+  "publisher": "udupiciv",
+  "vintage": "—",
+  "status": "modeled",
+  "used_for": [
+   "River and NH 66 lines, protected-area rings, resource icons, city banners and yields"
+  ],
+  "caveats": "Approximate positions. Named resource sites are real places; scattered coconut/cashew/areca/paddy icons show what is typical for the terrain. Yields are a game-style score, not measurements. Replaced with OpenStreetMap and other open data in phase 2."
+ }
+]
