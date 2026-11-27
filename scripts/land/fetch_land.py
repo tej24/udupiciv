@@ -94,15 +94,32 @@ elif STEP == 'cover':
 
 elif STEP == 'rain':
     plon, plat = lattice(0.3)
-    acc, years = None, []
-    for y in range(2014, 2024):
-        p = download(f'https://data.chc.ucsb.edu/products/CHIRPS-2.0/global_annual/tifs/chirps-v2.0.{y}.tif', f'chirps_{y}.tif')
+    acc, years, version = None, [], 'CHIRPS v3.0'
+    for y in range(2015, 2025):
+        p = download(f'https://data.chc.ucsb.edu/products/CHIRPS/v3.0/annual/global/tifs/chirps-v3.0.{y}.tif', f'chirps3_{y}.tif')
         if not p: continue
         v, ok = sample_tiles([p], plon, plat, np.nan, nodata=-9999)
-        v[~ok] = np.nan
+        v[~ok | (v < 0)] = np.nan
         acc = v if acc is None else acc + v; years.append(y)
         os.remove(p)   # global files are large; keep the runner's disk free
-    np.savez_compressed(f'{B}/rain.npz', v=(acc / len(years)).astype(np.float32) if years else np.zeros(0), years=np.array(years))
+    if not years:
+        # fallback: CHIRPS v2.0 annual subset from NOAA ERDDAP
+        import urllib.request
+        from scipy.spatial import cKDTree
+        version = 'CHIRPS v2.0 (NOAA ERDDAP)'
+        url = f'https://coastwatch.pfeg.noaa.gov/erddap/griddap/chirps20GlobalAnnualP05.json?precip%5B(2014-01-01):1:(2023-01-01)%5D%5B({S}):1:({N})%5D%5B({W}):1:({E})%5D'
+        with urllib.request.urlopen(url, timeout=300) as r: rows = json.load(r)['table']['rows']
+        cells = {}
+        for t, la, lo, pr in rows:
+            if pr is None: continue
+            cells.setdefault((la, lo), []).append(pr); years.append(int(t[:4]))
+        years = sorted(set(years))
+        pts = np.array(list(cells)); vals = np.array([np.mean(v) for v in cells.values()])
+        _, idx = cKDTree(pts).query(np.c_[plat.ravel(), plon.ravel()])
+        acc = vals[idx].reshape(plat.shape) * len(years)
+        log(f'  ERDDAP CHIRPS v2: {len(rows)} rows, years {years}')
+    log(f'  {version}: years {years}')
+    np.savez_compressed(f'{B}/rain.npz', v=(acc / len(years)).astype(np.float32) if years else np.zeros(0), years=np.array(years), version=version)
     if not years: sys.exit('no CHIRPS years')
 
 elif STEP == 'depth':
@@ -141,7 +158,7 @@ elif STEP == 'combine':
     if rain is not None and rain['v'].size:
         summary['rain_mean_mm'] = int(np.nanmean(rain['v'][land])); summary['rain_min_hex_mm'] = int(np.nanmin(np.nanmean(rain['v'][land], 1))); summary['rain_max_hex_mm'] = int(np.nanmax(np.nanmean(rain['v'][land], 1)))
     sources = {'dem_tiles': int(dem['tiles']) if dem is not None else 0, 'worldcover_tiles': int(cov['tiles']) if cov is not None else 0,
-               'chirps_years': [int(y) for y in rain['years']] if rain is not None else [], 'etopo': dep is not None}
+               'chirps_years': [int(y) for y in rain['years']] if rain is not None else [], 'chirps_version': str(rain['version']) if rain is not None and 'version' in rain else None, 'etopo': dep is not None}
     res = {'generated': datetime.datetime.utcnow().strftime('%Y-%m-%d'), 'fields': FIELDS, 'summary': summary, 'sources': sources, 'hex': out, 'depth': depth}
     json.dump(res, open('data/land.json', 'w'), separators=(',', ':'))
     log('summary', json.dumps(summary)); log('sources', json.dumps(sources))
