@@ -1,0 +1,119 @@
+{
+ "note": "KSNDMC (Karnataka State Natural Disaster Monitoring Centre): annual rainfall 2025, normal and actual (mm), departure %.",
+ "district": {
+  "normal": 4534.6,
+  "actual": 5427.9,
+  "dep": 20
+ },
+ "taluks": {
+  "Karkala": {
+   "normal": 4776.6,
+   "actual": 5554.8,
+   "dep": 16,
+   "hoblis": {
+    "Karkala": {
+     "normal": 4776.6,
+     "actual": 5458.8,
+     "dep": 14
+    },
+    "Ajekar": {
+     "normal": 4755.1,
+     "actual": 5723.5,
+     "dep": 20
+    }
+   }
+  },
+  "Kundapura": {
+   "normal": 3786.0,
+   "actual": 5327.8,
+   "dep": 41,
+   "hoblis": {
+    "Kundapur": {
+     "normal": 3786.0,
+     "actual": 4938.5,
+     "dep": 30
+    },
+    "Vandse": {
+     "normal": 4259.6,
+     "actual": 5615.5,
+     "dep": 32
+    }
+   }
+  },
+  "Udupi": {
+   "normal": 3861.5,
+   "actual": 4938.6,
+   "dep": 28,
+   "hoblis": {
+    "Udupi": {
+     "normal": 3861.5,
+     "actual": 4918.9,
+     "dep": 27
+    },
+    "Brahmavara": {
+     "normal": 4333.0,
+     "actual": 4939.4,
+     "dep": 14
+    }
+   }
+  },
+  "Bainduru": {
+   "normal": 4428.1,
+   "actual": 5655.1,
+   "dep": 28,
+   "hoblis": {
+    "Bainduru": {
+     "normal": 4428.1,
+     "actual": 5686.2,
+     "dep": 28
+    }
+   }
+  },
+  "Brahmavara": {
+   "normal": 4042.9,
+   "actual": 4959.8,
+   "dep": 23,
+   "hoblis": {
+    "Brahmavara": {
+     "normal": 4042.9,
+     "actual": 5095.9,
+     "dep": 26
+    },
+    "Kota": {
+     "normal": 3524.7,
+     "actual": 4874.6,
+     "dep": 38
+    }
+   }
+  },
+  "Kapu": {
+   "normal": 3757.0,
+   "actual": 4829.7,
+   "dep": 29,
+   "hoblis": {
+    "Kapu": {
+     "normal": 3757.0,
+     "actual": 4847.7,
+     "dep": 29
+    }
+   }
+  },
+  "Hebri": {
+   "normal": 5801.8,
+   "actual": 5974.7,
+   "dep": 3,
+   "hoblis": {
+    "Ajekar": {
+     "normal": 5801.8,
+     "actual": 6241.0,
+     "dep": 8
+    },
+    "Kundapur": {
+     "normal": 5072.7,
+     "actual": 5179.2,
+     "dep": 2
+    }
+   }
+  }
+ }
+}

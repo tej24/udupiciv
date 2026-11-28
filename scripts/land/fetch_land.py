@@ -132,11 +132,40 @@ elif STEP == 'depth':
     np.savez_compressed(f'{B}/depth.npz', v=et[idx, 2].astype(np.float32))
     log(f'  ETOPO1: {len(rows)} cells')
 
+elif STEP == 'pop':
+    # WorldPop Global2 R2025A, constrained 100 m: estimated residents per cell, 2015 and 2025.
+    # Each 100 m cell is added to the hex whose centre is nearest, so hex totals are exact sums.
+    import rasterio
+    from rasterio.windows import from_bounds, Window
+    from scipy.spatial import cKDTree
+    hx = np.c_[(lon0 - W) * KX, (N - lat0) * KY]
+    tree = cKDTree(hx)
+    res = {}
+    for year in (2015, 2025):
+        url = f'https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A/{year}/IND/v1/100m/constrained/ind_pop_{year}_CN_100m_R2025A_v1.tif'
+        try:
+            t1 = time.time()
+            with rasterio.open('/vsicurl/' + url) as src:
+                w0 = from_bounds(W, S, E, N, transform=src.transform)
+                win = Window(math.floor(w0.col_off), math.floor(w0.row_off), math.ceil(w0.width) + 1, math.ceil(w0.height) + 1)
+                d = src.read(1, window=win).astype(np.float64); T = src.window_transform(win); nd = src.nodata
+            if nd is not None: d[d == nd] = 0
+            d[~np.isfinite(d) | (d < 0)] = 0
+            rr, cc = np.nonzero(d)
+            lon = T.c + (cc + .5) * T.a; lat = T.f + (rr + .5) * T.e
+            _, idx = tree.query(np.c_[(lon - W) * KX, (N - lat) * KY])
+            res[year] = np.bincount(idx, weights=d[rr, cc], minlength=len(hexes))
+            log(f'  WorldPop {year}: {res[year][land].sum():,.0f} people in land hexes ({time.time() - t1:.0f}s)')
+        except Exception as e:
+            log(f'  WorldPop {year} failed: {e}')
+    if not res: sys.exit('no WorldPop years')
+    np.savez_compressed(f'{B}/pop.npz', **{f'y{k}': v.astype(np.float32) for k, v in res.items()})
+
 elif STEP == 'combine':
     WC = {10: 'tree', 20: 'shrub', 30: 'grass', 40: 'crop', 50: 'built', 60: 'bare', 80: 'water', 90: 'wetland', 95: 'mangrove'}
     load = lambda n: np.load(f'{B}/{n}.npz') if os.path.exists(f'{B}/{n}.npz') else None
-    dem, cov, rain, dep = load('dem'), load('cover'), load('rain'), load('depth')
-    FIELDS = ['elev', 'elev_min', 'elev_max', 'rain'] + list(WC.values())
+    dem, cov, rain, dep, pop = load('dem'), load('cover'), load('rain'), load('depth'), load('pop')
+    FIELDS = ['elev', 'elev_min', 'elev_max', 'rain'] + list(WC.values()) + ['pop2015', 'pop2025']
     out, depth = {}, {}
     for k in range(len(hexes)):
         key = f"{hexes[k]['i']},{hexes[k]['j']}"
@@ -145,7 +174,8 @@ elif STEP == 'combine':
             c = cov['v'][k] if cov is not None else np.array([]); c = c[c > 0]
             r = rain['v'][k] if rain is not None and rain['v'].size else np.array([]); r = r[~np.isnan(r)]
             out[key] = [int(round(e.mean())) if e.size else None, int(round(e.min())) if e.size else None, int(round(e.max())) if e.size else None,
-                        int(round(r.mean())) if r.size else None] + [int(round(100 * np.mean(c == code))) if c.size else 0 for code in WC]
+                        int(round(r.mean())) if r.size else None] + [int(round(100 * np.mean(c == code))) if c.size else 0 for code in WC] + \
+                       [round(float(pop[f'y{y}'][k]), 1) if pop is not None and f'y{y}' in pop else None for y in (2015, 2025)]
         elif ocean[k] and dep is not None:
             depth[key] = int(round(float(dep['v'][k])))
     summary = {}
@@ -157,7 +187,10 @@ elif STEP == 'combine':
         summary.update(elev_max_m=int(alle.max()), elev_mean_m=int(alle.mean()), elev_median_m=int(np.median(alle)))
     if rain is not None and rain['v'].size:
         summary['rain_mean_mm'] = int(np.nanmean(rain['v'][land])); summary['rain_min_hex_mm'] = int(np.nanmin(np.nanmean(rain['v'][land], 1))); summary['rain_max_hex_mm'] = int(np.nanmax(np.nanmean(rain['v'][land], 1)))
-    sources = {'dem_tiles': int(dem['tiles']) if dem is not None else 0, 'worldcover_tiles': int(cov['tiles']) if cov is not None else 0,
+    if pop is not None:
+        for y in (2015, 2025):
+            if f'y{y}' in pop: summary[f'worldpop_{y}'] = int(pop[f'y{y}'][land].sum())
+    sources = {'worldpop_years': [y for y in (2015, 2025) if pop is not None and f'y{y}' in pop], 'dem_tiles': int(dem['tiles']) if dem is not None else 0, 'worldcover_tiles': int(cov['tiles']) if cov is not None else 0,
                'chirps_years': [int(y) for y in rain['years']] if rain is not None else [], 'chirps_version': str(rain['version']) if rain is not None and 'version' in rain else None, 'etopo': dep is not None}
     res = {'generated': datetime.datetime.utcnow().strftime('%Y-%m-%d'), 'fields': FIELDS, 'summary': summary, 'sources': sources, 'hex': out, 'depth': depth}
     json.dump(res, open('data/land.json', 'w'), separators=(',', ':'))
