@@ -17,7 +17,7 @@ for (const f of walk(join(root, 'js'))) { try { execFileSync(process.execPath, [
 // 2. data files load and have the expected shape
 const G = read('data/geo.json'), U = read('data/units.json'), C = read('data/curated.json'), SRC = read('data/sources.json');
 const opt = f => { try { return read(f); } catch (e) { return null; } };
-const L = opt('data/land.json'), O = opt('data/osm.json');
+const L = opt('data/land.json'), O = opt('data/osm.json'), VD = opt('data/vd.json'), CU = opt('data/culture.json'), R25 = opt('data/rain2025.json');
 ok(U.length === 259, `259 census units (got ${U.length})`);
 ok(G.taluks.length === 7 && G.ac.length === 5, '7 taluks and 5 assembly constituencies');
 ok(new Set(G.gps.map(g => g.c)).size === 156, '156 distinct gram panchayats');
@@ -31,7 +31,7 @@ ok(sum('f') - sum('m') === 615230 - 562131, 'females − males matches 6,15,230 
 ok(U.every(u => u.m + u.f === u.p), 'males + females = population for every unit');
 
 // 4. the hex world preserves every person
-const W = buildWorld(G, U, C, L, O);
+const W = buildWorld(G, U, C, L, O, { vd: VD, culture: CU, rain25: R25 });
 const hexPop = W.land.reduce((a, h) => a + h.p, 0);
 ok(Math.abs(hexPop - 1177361) < 0.5, `hexes hold everyone (${hexPop.toFixed(1)})`);
 const lit = 100 * W.T.lit_n / (W.T.p - W.T.k);
@@ -56,6 +56,21 @@ if (O) {
   ok(O.roads.some(r => /NH ?66/.test(r.ref)), 'OSM has NH 66');
   ok(O.stations.some(s => s.n === 'Udupi') && O.stations.some(s => s.n === 'Kundapura'), 'OSM has Udupi and Kundapura stations');
 }
+
+// 6. phase 3: Village Directory, religion, mother tongue, 2025 rainfall, population estimates
+if (VD) {
+  const vs = Object.entries(VD.villages);
+  ok(vs.length === 233, `Village Directory covers all 233 villages (${vs.length})`);
+  ok(vs.every(([c, v]) => { const u = U.find(x => x.c === c); return u && Math.abs(v.area_ha / 100 - u.a) < 0.011; }), 'Village Directory areas match the census tables');
+  ok(vs.every(([, v]) => Math.abs(v.forest + v.nonagri + v.barren + v.pasture + v.treecrops + v.culturable_waste + v.fallow_old + v.fallow_cur + v.sown - v.area_ha) < 1.5), 'land-use categories add up to each village area');
+  ok(W.units.filter(u => u.vd).length === 233, 'every village unit carries its directory record');
+}
+if (CU) {
+  ok(CU.religion.district.Total.total === 1177361, 'religion table totals 11,77,361');
+  ok(Object.values(CU.tongue.District).reduce((a, x) => a + x.total, 0) === 1177361, 'mother-tongue table totals 11,77,361');
+}
+if (R25) ok(Object.keys(R25.taluks).length === 7 && W.tal.every(t => R25.taluks[t.n]), '2025 rainfall for all 7 taluks');
+if (W.popNow) ok(W.T.p25 > 1.0e6 && W.T.p25 < 1.6e6, `WorldPop 2025 estimate plausible (${Math.round(W.T.p25)})`);
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

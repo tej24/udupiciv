@@ -36,7 +36,7 @@ def download(url, name):
     path = f'{CACHE}/{name}'
     if os.path.exists(path) and os.path.getsize(path) > 0: return path
     t = time.time()
-    r = subprocess.run(['curl', '-fsSL', '--retry', '4', '--retry-delay', '5', '--connect-timeout', '30', '-o', path, url])
+    r = subprocess.run(['curl', '-fsSL', '--retry', '3', '--retry-delay', '5', '--connect-timeout', '30', '--max-time', '180', '-o', path, url])
     if r.returncode != 0:
         if os.path.exists(path): os.remove(path)
         log(f'  not available ({r.returncode}): {url}'); return None
@@ -192,6 +192,24 @@ elif STEP == 'combine':
             if f'y{y}' in pop: summary[f'worldpop_{y}'] = int(pop[f'y{y}'][land].sum())
     sources = {'worldpop_years': [y for y in (2015, 2025) if pop is not None and f'y{y}' in pop], 'dem_tiles': int(dem['tiles']) if dem is not None else 0, 'worldcover_tiles': int(cov['tiles']) if cov is not None else 0,
                'chirps_years': [int(y) for y in rain['years']] if rain is not None else [], 'chirps_version': str(rain['version']) if rain is not None and 'version' in rain else None, 'etopo': dep is not None}
+    res = {'generated': datetime.datetime.utcnow().strftime('%Y-%m-%d'), 'fields': FIELDS, 'summary': summary, 'sources': sources, 'hex': out, 'depth': depth}
+    # keep last month's values for any source that failed this time
+    try:
+        old = json.load(open('data/land.json')); oi = {f: i for i, f in enumerate(old['fields'])}
+        kept = []
+        for f in FIELDS:
+            if f not in oi: continue
+            j = FIELDS.index(f)
+            n = 0
+            for key, rec in out.items():
+                if rec[j] is None and key in old['hex'] and old['hex'][key][oi[f]] is not None: rec[j] = old['hex'][key][oi[f]]; n += 1
+            if n: kept.append(f'{f} ({n} hexes)')
+        if not depth and old.get('depth'): depth = old['depth']; kept.append('depth')
+        for k in ('chirps_years', 'chirps_version', 'worldpop_years'):
+            if not sources.get(k) and old['sources'].get(k): sources[k] = old['sources'][k]
+        for k, v in old.get('summary', {}).items(): summary.setdefault(k, v)
+        if kept: log('kept previous values for: ' + ', '.join(kept)); sources['carried_over'] = kept
+    except FileNotFoundError: pass
     res = {'generated': datetime.datetime.utcnow().strftime('%Y-%m-%d'), 'fields': FIELDS, 'summary': summary, 'sources': sources, 'hex': out, 'depth': depth}
     json.dump(res, open('data/land.json', 'w'), separators=(',', ':'))
     log('summary', json.dumps(summary)); log('sources', json.dumps(sources))
