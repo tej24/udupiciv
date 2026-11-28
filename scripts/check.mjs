@@ -70,6 +70,8 @@ if (CU) {
   ok(Object.values(CU.tongue.District).reduce((a, x) => a + x.total, 0) === 1177361, 'mother-tongue table totals 11,77,361');
 }
 if (R25) ok(Object.keys(R25.taluks).length === 7 && W.tal.every(t => R25.taluks[t.n]), '2025 rainfall for all 7 taluks');
+if (R25 && W.rainCal) ok(W.tal.every(t => { const hs = W.land.filter(h => h.tk === t.n && h.rainReal); return Math.abs(hs.reduce((a, h) => a + h.rain, 0) / hs.length - R25.taluks[t.n].normal) < 15; }), 'calibrated rainfall matches each KSNDMC taluk normal');
+if (W.popNow) ok(W.tal.every(t => Math.abs(W.TP[t.n].p15 - W.TP[t.n].p11) < 1), 'WorldPop 2015 anchored to each taluk\'s 2011 census count');
 if (W.popNow) ok(W.T.p25 > 1.0e6 && W.T.p25 < 1.6e6, `WorldPop 2025 estimate plausible (${Math.round(W.T.p25)})`);
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');

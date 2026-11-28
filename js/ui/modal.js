@@ -24,7 +24,7 @@ export function createModal(root, W, I) {
   // report for a top-bar stat
   const REPORTS = {
     pop: { t: 'Population', f: d => d.p, fmt: v => fmt(v), intro: 'Census 2011 residents.' },
-    pop25: { t: 'Population 2025 (estimate)', f: null, intro: 'WorldPop R2025A modelled estimate for 2025, set against the 2011 census count. Not a census.' },
+    pop25: { t: 'Population 2025 (estimate)', f: null, intro: 'An estimate for 2025: each taluk\'s 2011 census count, grown by WorldPop R2025A\'s modelled 2015–2025 change. Not a census.' },
     hh: { t: 'Households', f: d => d.hh, fmt: v => fmt(v), intro: 'Census 2011 households.' },
     lit: { t: 'Literacy', f: d => pct(d.lit_n, d.p - d.k), fmt: v => v.toFixed(1) + '%', intro: 'Literates as a share of people aged 7 and over.', rate: 1 },
     work: { t: 'Workers', f: d => pct(d.tw, d.p), fmt: v => v.toFixed(1) + '%', intro: 'Main + marginal workers as a share of all residents.', rate: 1 },
@@ -36,7 +36,7 @@ export function createModal(root, W, I) {
     const r = REPORTS[key]; if (!r) return;
     if (key === 'pop25') {
       const rows = W.tal.map(t => ({ n: t.n, ...W.TP[t.n] })).sort((a, b) => b.p25 - a.p25);
-      open(r.t, `<p>${r.intro}</p><table><thead><tr><th>Taluk</th><th>2011 census</th><th>2015 est.</th><th>2025 est.</th><th>2015–25</th></tr></thead><tbody>${rows.map(t => `<tr><td><button class="lk" data-tal="${esc(t.n)}">${esc(t.n)}</button></td><td>${fmt(t.p11)}</td><td>${fmt(t.p15)}</td><td>${fmt(t.p25)}</td><td>${pct(t.p25 - t.p15, t.p15).toFixed(1)}%</td></tr>`).join('')}<tr><td><b>District</b></td><td>${fmt(W.T.p)}</td><td>${fmt(W.T.p15)}</td><td>${fmt(W.T.p25)}</td><td>${pct(W.T.p25 - W.T.p15, W.T.p15).toFixed(1)}%</td></tr></tbody></table><p class="note">WorldPop spreads modelled national and state estimates over 100 m cells, so district and taluk totals are approximate.</p>`);
+      open(r.t, `<p>${r.intro}</p><table><thead><tr><th>Taluk</th><th>2011 census</th><th>Raw WorldPop 2025</th><th>2025 est.</th><th>Growth 2015–25</th></tr></thead><tbody>${rows.map(t => `<tr><td><button class="lk" data-tal="${esc(t.n)}">${esc(t.n)}</button></td><td>${fmt(t.p11)}</td><td>${fmt(t.wp25)}</td><td>${fmt(t.p25)}</td><td>${pct(t.p25 - t.p15, t.p15).toFixed(1)}%</td></tr>`).join('')}<tr><td><b>District</b></td><td>${fmt(W.T.p)}</td><td>${fmt(W.T.wp25)}</td><td>${fmt(W.T.p25)}</td><td>${pct(W.T.p25 - W.T.p15, W.T.p15).toFixed(1)}%</td></tr></tbody></table><p class="note">Raw WorldPop puts 1.7–3× the census population in each taluk here, so its counts are used only for the pattern within each taluk and the growth rate. The estimate leaves out growth between 2011 and 2015, so it is probably a little low.</p>`);
       return;
     }
     if (key === 'urban') {

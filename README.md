@@ -10,27 +10,29 @@ Inspired by Andrej Karpathy's [usaciv](https://karpathy.ai/usaciv/), which does 
 
 - **About 1,700 hexes**, each about 2.1 km², from the Arabian Sea to the Western Ghats. Each hex takes the census village under its centre.
 - **Top bar of district totals:** population, households, urban share, literacy, sex ratio, workers and farm work. Click one for a report by taluk, with the highest and lowest places.
-- **Thirteen lenses** in four groups. The four main ones are buttons; the rest are under *More lenses*, and <kbd>L</kbd> cycles through them all:
+- **Lenses** in five groups. The four main ones are buttons; the rest are under *More lenses*, and <kbd>L</kbd> cycles through them all:
 
 | Group | Lens | What it shows | Source |
 |---|---|---|---|
 | Land | Terrain | Coastal plain, laterite plateau, plantations, hills, Western Ghats, estuaries, built-up, dense forest | Copernicus DEM + ESA WorldCover |
 | Land | Relief | Mean elevation per hex; sea shaded by depth | Copernicus DEM GLO-30, ETOPO1 |
-| Land | Rainfall | Mean annual rainfall, 2015–2024 | CHIRPS v3.0 |
-| Land | Land cover | Tree density, and where trees are under 80%, the most common open land | ESA WorldCover 2021 |
-| Land | Tree cover | Share of land under trees (incl. plantations) | ESA WorldCover 2021 |
-| Land | Built-up | Share of land built up | ESA WorldCover 2021 |
-| People | Density | People per km², from each village's 2011 count | Census 2011 + KGIS |
-| People | Literacy | Literates ÷ population aged 7+, by village | Census 2011 + KGIS |
-| People | Sex ratio | Women per 1,000 men, by village | Census 2011 + KGIS |
-| Work | Farm work | Cultivators + agricultural labourers as a share of all workers | Census 2011 + KGIS |
-| Civic | Panchayats | 156 gram panchayats | KGIS |
-| Civic | Constituencies | 5 assembly seats and their Lok Sabha seats | KGIS |
-| Civic | Taluks | The 7 taluks created in 2018 | KGIS |
+| Land | Rainfall | Normal annual rainfall: KSNDMC taluk normals, with the pattern inside each taluk from CHIRPS v3 | KSNDMC + CHIRPS |
+| Land | Rain 2025 | 2025 rainfall against normal, by taluk | KSNDMC |
+| Land | Land cover / Tree cover / Built-up | Satellite land cover at 10 m | ESA WorldCover 2021 |
+| Land | Forest land | Forest in the 2009 village land records | Census 2011 Village Directory |
+| People | Density / Literacy / Sex ratio | By village | Census 2011 + KGIS |
+| People | Mother tongue | Largest mother-tongue group in each 2011 taluk | Census 2011 C-16 |
+| People | Density 2025 / Growth | 2011 census carried forward to 2025 with WorldPop's pattern and growth | Census 2011 + WorldPop R2025A (estimate) |
+| Daily life | Village services | How many of 10 core services each village has | Census 2011 Village Directory |
+| Daily life | Secondary school / Health centre / Bank | In the village, or the nearest one's distance band | Census 2011 Village Directory |
+| Work & farms | Farm work | Cultivators + agricultural labourers as a share of workers | Census 2011 |
+| Work & farms | Irrigation / Farmland | Irrigated share of sown land; sown share of village area (2009) | Census 2011 Village Directory |
+| Civic | Panchayats / Constituencies / Taluks | 156 gram panchayats, 5 assembly seats, 7 taluks | KGIS |
 
 - **Map layers** from OpenStreetMap: rivers and streams, lakes and estuaries, NH 66 / NH 169A and state highways down to tertiary roads, the Konkan Railway with its stations, lighthouses, and the Mookambika Wildlife Sanctuary boundary.
 - **Search** (<kbd>/</kbd> or <kbd>Ctrl K</kbd>): every village, town, gram panchayat, hobli, taluk, constituency and landmark.
-- **Inspector:** click a hex for the village under it, with its gram panchayat, hobli, taluk, assembly and Lok Sabha seat and full 2011 census record. Panchayats, taluks, hoblis and constituencies get their own summaries.
+- **Inspector:** click a hex for the village under it, with its gram panchayat, hobli, taluk, assembly and Lok Sabha seat and full 2011 census record, plus its services (schools, health, banks, post, bus, rail, ration shop, anganwadi, library, internet), drinking water, power, nearest town and 2009 land use. Panchayats, taluks, hoblis and constituencies get their own summaries.
+- **Language & faith:** mother tongue and religion by 2011 taluk (Census C-16 and C-01); religion for each town in the Inspector. No lens maps where any one community lives.
 - **Shareable links:** the address keeps the lens, view and selection, for example `#lens=literacy&at=42.5,20.6,18&u=608681`. **Share** copies it.
 - **Minimap**, **Layers** menu (rivers, water, roads, railway, protected areas, banners, resources, village, taluk and ward borders, hex outlines) and keyboard shortcuts (<kbd>?</kbd>).
 - **Almanac:** every source with what it's used for and its caveats, generated from `data/sources.json`.
@@ -81,6 +83,12 @@ Population of today's taluks, rebuilt by adding up the 2011 villages inside each
 - **Sea depth:** ETOPO1.
 - **Rivers, roads and railway:** OpenStreetMap.
 
+**Phase 3 additions:**
+- **Village Directory:** all 233 villages and 122 columns. Every row matches the census tables on population, households and area, and every village's land-use categories and irrigation sources add up.
+- **Census spreadsheet cross-check:** the official village census spreadsheet agrees with the PDF parse on 11 fields for all 233 villages.
+- **Rainfall calibration:** CHIRPS alone reads 8–64% above KSNDMC's gauge normals here. The Rainfall lens is scaled so each taluk's average equals its official normal (district normal 4,535 mm), and keeps CHIRPS only for the pattern inside each taluk.
+- **WorldPop:** raw WorldPop puts 1.7–3× the census population in each taluk (2.97 million against 1.18 million counted). The 2025 estimate (about 12.6 lakh) is each taluk's 2011 census count grown by WorldPop's 2015–2025 change, with WorldPop's map deciding where inside the taluk people live. It leaves out 2011–2015 growth, so it is probably a little low.
+
 **Still hand-placed (illustrative):**
 - City banner positions and yields (a game-style score).
 - Typical-terrain resource icons (named resource sites are real places).
@@ -94,6 +102,10 @@ The census is from 2011, because India's 2021 census hasn't been published yet. 
 - **KGIS (Karnataka Geographic Information System), Government of Karnataka:**
   - district, taluk, hobli, village, gram panchayat, Udupi CMC ward, assembly constituency and parliamentary constituency shapefiles (WGS 84 / UTM 43N)
   - villages joined to the census by their LGD village code
+- **Census 2011 District Census Handbook, Part XII-A (Village & Town Directory)**: village amenities and 2009 land use.
+- **Census 2011 tables C-01 and C-16**: religion and mother tongue.
+- **KSNDMC**: taluk rainfall normals and 2025 rainfall.
+- **WorldPop Global2 R2025A** (CC BY 4.0): modelled 2015 and 2025 population.
 - **Copernicus DEM GLO-30** (ESA / Copernicus, AWS Open Data): elevation.
 - **ESA WorldCover 2021 v200** (ESA, CC BY 4.0): land cover.
 - **CHIRPS v3.0** (Climate Hazards Center, UC Santa Barbara): annual rainfall, 2015–2024.
@@ -127,6 +139,9 @@ data/
   sources.json          every source, what it feeds and its caveats (drives the Almanac)
   land.json             per-hex elevation, land cover, rainfall and sea depth (built by the data workflow)
   osm.json              OpenStreetMap rivers, water, roads, railway, stations, protected areas (data workflow)
+  vd.json               Village Directory: services, water, power, nearest town, land use (233 villages)
+  culture.json          religion (C-01) and mother tongue (C-16) by 2011 taluk and town
+  rain2025.json         KSNDMC normals and 2025 rainfall by taluk and hobli
   reports/              build logs from the last data refresh
 scripts/
   check.mjs             CI checks: syntax, data shape, census totals, hex totals
@@ -137,6 +152,8 @@ scripts/
   hexes.mjs             exports the hex grid for the land pipeline
   land/fetch_land.py    Copernicus DEM, ESA WorldCover, CHIRPS, ETOPO1 → data/land.json (one step per source)
   land/fetch_osm.py     OpenStreetMap via Overpass → data/osm.json
+  census/parse_vd.py    Village Directory PDF → build/vd.json (handles split codes and numbers)
+  census/build_phase3.py  data/vd.json, data/culture.json, data/rain2025.json
 .github/workflows/pages.yml   check on every push and pull request; deploy main to GitHub Pages
 .github/workflows/data.yml    refresh the open land data monthly (or on demand), check, commit, redeploy
 ```
@@ -205,7 +222,7 @@ The site is plain static files, so any static host works too (Netlify, Cloudflar
 
 1. **Foundation (done):** modules, checks and deploy, search, minimap, shareable links, layers, Almanac.
 2. **Real land (done):** Copernicus 30 m elevation, ESA WorldCover land cover, CHIRPS rainfall, ETOPO1 sea depth, OpenStreetMap rivers, roads and Konkan Railway, refreshed monthly in CI.
-3. **People and homes:** Census Houselisting amenities, Village Directory land use, current population estimates, religion and language.
+3. **People and homes (done, except household amenities):** Village Directory services and land use, religion and mother tongue, KSNDMC rainfall, WorldPop 2025 estimates. Household amenities still need the Census Houselisting tables.
 4. **Economy and yields:** district GDP by sector, fish landings, crops, power and industry.
 5. **Services and culture:** schools, health centres, banks, temples and heritage, tourism, hazards.
 6. **Advisors and views:** dashboards, a city view for each town, a village and panchayat explorer with charts.

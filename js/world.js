@@ -144,9 +144,27 @@ export function buildWorld(G, units, cur, L = null, O = null, X = {}) {
   W.urban = units.filter(u => u.kind !== 'Village').reduce((a, u) => a + u.p, 0);
   W.agg = key => { const o = {}; land.forEach(h => { const k = key(h); if (!k) return; const a = o[k] = o[k] || { n: 0 }; F.forEach(f => a[f] = (a[f] || 0) + h[f]); a.n++; }); return o; };
   W.TA = W.agg(h => h.tk); W.AA = W.agg(h => h.ac && h.ac.n);
+  // Calibrate satellite rainfall to the official gauge normals: CHIRPS gives the pattern inside each
+  // taluk, and each taluk is scaled so its mean equals its KSNDMC normal.
+  W.rainCal = false;
+  if (W.rain25 && land.some(h => h.rainReal)) {
+    for (const t of W.tal) {
+      const hs = land.filter(h => h.tk === t.n && h.rainReal), n = W.rain25.taluks[t.n];
+      if (!hs.length || !n) continue;
+      const m = hs.reduce((a, h) => a + h.rain, 0) / hs.length; t.chirps = m; t.rainScale = n.normal / m;
+      hs.forEach(h => { h.rainSat = h.rain; h.rain = Math.round(h.rain * t.rainScale); });
+    }
+    W.rainCal = true;
+  }
   W.popNow = land.some(h => h.pop25 != null);
   if (W.popNow) {
-    W.TP = {}; land.forEach(h => { const t = W.TP[h.tk] = W.TP[h.tk] || { p25: 0, p15: 0, p11: 0 }; t.p25 += h.pop25 || 0; t.p15 += h.pop15 || 0; t.p11 += h.p; });
+    // Raw WorldPop reads 1.7–3× the 2011 census in Udupi's taluks, so anchor each taluk to its census count:
+    // the 2015 map is scaled to the 2011 taluk total and 2025 gets the same factor, keeping WorldPop's pattern and growth.
+    const raw = {}; land.forEach(h => { const t = raw[h.tk] = raw[h.tk] || { p15: 0, p11: 0 }; t.p15 += h.pop15 || 0; t.p11 += h.p; });
+    land.forEach(h => { const t = raw[h.tk], f = t && t.p15 ? t.p11 / t.p15 : 1; h.wp25 = h.pop25; h.wp15 = h.pop15;
+      if (h.pop25 != null) h.pop25 *= f; if (h.pop15 != null) h.pop15 *= f; });
+    W.TP = {}; land.forEach(h => { const t = W.TP[h.tk] = W.TP[h.tk] || { p25: 0, p15: 0, p11: 0, wp25: 0 }; t.p25 += h.pop25 || 0; t.p15 += h.pop15 || 0; t.p11 += h.p; t.wp25 += h.wp25 || 0; });
+    W.T.wp25 = land.reduce((a, h) => a + (h.wp25 || 0), 0);
     W.T.p25 = land.reduce((a, h) => a + (h.pop25 || 0), 0); W.T.p15 = land.reduce((a, h) => a + (h.pop15 || 0), 0);
   }
   for (const t of W.tal) t.land = land.filter(h => h.tk === t.n);

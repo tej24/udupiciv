@@ -68,7 +68,7 @@ export function createInspector(el, W, S, R, ctx) {
       <dt>This hex</dt><dd>${ll}</dd><dt>People in hex</dt><dd>~${fmt(h.p)} in ${W.AREA.toFixed(1)} km²</dd>
       <dt>Terrain</dt><dd>${TER[h.ter][1]}${h.forest ? ', dense forest' : ''}</dd>
       ${h.real ? `<dt>Elevation</dt><dd>${fmt(h.elev)} m <span class="note">(${fmt(h.elevMin)}–${fmt(h.elevMax)})</span></dd>
-      <dt>Rainfall</dt><dd>${fmt(h.rain)} mm/yr${h.rainReal ? '' : ' <span class="chip model">model</span>'}</dd>
+      <dt>Normal rainfall</dt><dd>${fmt(h.rain)} mm/yr${h.rainReal ? '' : ' <span class="chip model">model</span>'}${h.rainSat ? ` <span class="note" style="margin:0">(satellite ${fmt(h.rainSat)})</span>` : ''}</dd>
       <dt>Land cover</dt><dd>${Object.entries(h.cover).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${COVERN[k]} ${v}%`).join(', ')}</dd>`
       : `<dt>Elevation · rain</dt><dd>~${fmt(h.elev)} m · ~${fmt(h.rain)} mm <span class="chip model">model</span></dd>`}
       ${h.pop25 != null ? `<dt>People in 2025</dt><dd>~${fmt(h.pop25)} <span class="chip model">estimate</span></dd>` : ''}

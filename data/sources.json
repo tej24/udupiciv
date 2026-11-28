@@ -68,6 +68,7 @@
   "vintage": "2025",
   "status": "real",
   "used_for": [
+   "Rainfall lens level: each taluk's normal",
    "Rain 2025 lens",
    "Normal and 2025 rainfall for each taluk in the Inspector"
   ],
@@ -84,7 +85,7 @@
    "Density 2025 and Growth lenses",
    "People in 2025 for each hex"
   ],
-  "caveats": "A machine-learning redistribution of national and state estimates onto 100 m cells, not a census count. Use it for the broad picture; the 2011 census remains the measured figure."
+  "caveats": "A machine-learning redistribution of national and state estimates onto 100 m cells, not a census count. Raw WorldPop puts 1.7–3× the 2011 census population in each Udupi taluk (2.97 million for the district against 1.18 million counted), so each taluk is scaled to its 2011 census count and WorldPop is used only for the pattern within the taluk and the 2015–2025 growth. The 2025 estimate leaves out 2011–2015 growth, so it is probably a little low."
  },
  {
   "id": "kgis_gp",
@@ -174,9 +175,9 @@
   "vintage": "2015–2024 mean",
   "status": "real",
   "used_for": [
-   "Rainfall lens and the rainfall shown for each hex"
+   "The pattern of rainfall inside each taluk (Rainfall lens)"
   ],
-  "caveats": "0.05° (about 5.5 km) satellite-and-gauge estimate. The ten-year mean (4,068–7,664 mm by hex, 5,733 mm on average) is higher than the district's official 4,285 mm normal: the hex average is pulled up by the Ghats, and the decade includes very wet monsoons."
+  "caveats": "0.05° (about 5.5 km) satellite-and-gauge estimate, 2015–2024. On its own it reads 8–64% above KSNDMC's taluk gauge normals (Kundapura 6,224 mm vs 3,786 mm), so the map scales it to match those normals and keeps only its pattern."
  },
  {
   "id": "etopo1",
