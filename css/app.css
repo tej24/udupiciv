@@ -143,3 +143,6 @@ input.copy{width:100%;background:var(--panel2);border:1px solid var(--line);bord
 .pop{bottom:64px;right:12px}
 .stats button,.quick button,.bar>*{flex:none}
 @media(max-width:900px){.bar{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none}.quick{flex-wrap:nowrap}}
+details.sec{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
+details.sec summary{cursor:pointer;font:400 15px Marcellus,serif;min-height:28px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+dl.svc{font-size:13.5px;margin-top:4px}

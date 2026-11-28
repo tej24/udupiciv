@@ -145,7 +145,12 @@ elif STEP == 'pop':
         url = f'https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A/{year}/IND/v1/100m/constrained/ind_pop_{year}_CN_100m_R2025A_v1.tif'
         try:
             t1 = time.time()
-            with rasterio.open('/vsicurl/' + url) as src:
+            # the WorldPop server refuses range requests, so download the whole India file, read our window, delete it
+            p = f'{CACHE}/worldpop_{year}.tif'
+            r = subprocess.run(['curl', '-fsSL', '--retry', '3', '--retry-delay', '10', '--connect-timeout', '60', '--max-time', '1200', '-o', p, url])
+            if r.returncode != 0: raise RuntimeError(f'curl exit {r.returncode}')
+            log(f'  downloaded WorldPop {year}: {os.path.getsize(p) / 1e6:.0f} MB in {time.time() - t1:.0f}s')
+            with rasterio.open(p) as src:
                 w0 = from_bounds(W, S, E, N, transform=src.transform)
                 win = Window(math.floor(w0.col_off), math.floor(w0.row_off), math.ceil(w0.width) + 1, math.ceil(w0.height) + 1)
                 d = src.read(1, window=win).astype(np.float64); T = src.window_transform(win); nd = src.nodata
@@ -155,6 +160,7 @@ elif STEP == 'pop':
             lon = T.c + (cc + .5) * T.a; lat = T.f + (rr + .5) * T.e
             _, idx = tree.query(np.c_[(lon - W) * KX, (N - lat) * KY])
             res[year] = np.bincount(idx, weights=d[rr, cc], minlength=len(hexes))
+            os.remove(p)
             log(f'  WorldPop {year}: {res[year][land].sum():,.0f} people in land hexes ({time.time() - t1:.0f}s)')
         except Exception as e:
             log(f'  WorldPop {year} failed: {e}')

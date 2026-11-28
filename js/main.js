@@ -16,10 +16,10 @@ async function load(name) { const r = await fetch(`data/${name}.json`); if (!r.o
 
 (async () => {
   let G, U, C, SRC;
-  let L = null, O = null;
-  try { [G, U, C, SRC] = await Promise.all(['geo', 'units', 'curated', 'sources'].map(load)); [L, O] = await Promise.all(['land', 'osm'].map(n => load(n).catch(() => null))); }
+  let L = null, O = null, X = {};
+  try { [G, U, C, SRC] = await Promise.all(['geo', 'units', 'curated', 'sources'].map(load)); [L, O, X.vd, X.culture, X.rain25] = await Promise.all(['land', 'osm', 'vd', 'culture', 'rain2025'].map(n => load(n).catch(() => null))); }
   catch (e) { $('#loading').textContent = 'The map data could not be loaded. Reload the page to try again.'; return; }
-  const W = buildWorld(G, U, C, L, O), LENS = makeLenses(W);
+  const W = buildWorld(G, U, C, L, O, X), LENS = makeLenses(W);
   let layers = Object.fromEntries(LAYERS.map(([k, , d]) => [k, !!d]));
   try { Object.assign(layers, JSON.parse(localStorage.getItem('udupiciv.layers') || '{}')); } catch (e) { }
   const S = { lens: 'terrain', view: { s: 8, ox: 0, oy: 0 }, layers, sel: null, selU: null, selArea: null };
@@ -38,6 +38,7 @@ async function load(name) { const r = await fetch(`data/${name}.json`); if (!r.o
     ['pop', 'Population', compact(T.p)], ['hh', 'Households', compact(T.hh)], ['urban', 'Urban share', pct(W.urban, T.p).toFixed(1) + '%'],
     ['lit', 'Literacy', pct(T.lit_n, T.p - T.k).toFixed(1) + '%'], ['sr', 'Sex ratio', fmt(1000 * T.f / T.m)],
     ['work', 'Workers', pct(T.tw, T.p).toFixed(1) + '%'], ['farm', 'Farm work', pct(T.cl + T.al, T.tw).toFixed(1) + '%']];
+  if (W.popNow) stats.splice(1, 0, ['pop25', '2025 est.', compact(T.p25)]);
   $('#stats').innerHTML = stats.map(([k, l, v]) => `<button data-r="${k}" title="${l}: ${v}. Open the report"><span>${l}</span><b>${v}</b></button>`).join('');
   $('#stats').onclick = e => { const b = e.target.closest('[data-r]'); if (b) M.report(b.dataset.r); };
 
@@ -155,6 +156,16 @@ async function load(name) { const r = await fetch(`data/${name}.json`); if (!r.o
   q.addEventListener('input', renderEx); so.addEventListener('change', renderEx);
   ex.onclick = e => { const b = e.target.closest('button'); if (b) I.showUnit(W.units[+b.dataset.i]); };
   renderEx();
+
+  // ---- language & faith panel (Census 2011, by 2011 taluk) ----
+  if (W.culture) {
+    const cu = W.culture, BK = Object.keys(BN), tg = b => cu.tongue[b], tt = b => Object.values(tg(b)).reduce((a, x) => a + x.total, 0);
+    const langs = Object.keys(cu.tongue.District).slice(0, 6);
+    const RL = [['hindu', 'Hindu'], ['muslim', 'Muslim'], ['christian', 'Christian'], ['jain', 'Jain']];
+    $('#culture').innerHTML = `<table><thead><tr><th>Mother tongue</th>${BK.map(b => `<th>${BN[b]}</th>`).join('')}<th>District</th></tr></thead><tbody>${langs.map(n => `<tr><td>${esc(n)}</td>${[...BK, 'District'].map(b => `<td>${(100 * (tg(b)[n] ? tg(b)[n].total : 0) / tt(b)).toFixed(1)}%</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <table><thead><tr><th>Religion</th>${BK.map(b => `<th>${BN[b]}</th>`).join('')}<th>District</th></tr></thead><tbody>${RL.map(([k, n]) => `<tr><td>${n}</td>${[...BK.map(b => cu.religion.block[b].Total), cu.religion.district.Total].map(r => `<td>${(100 * r[k] / r.total).toFixed(1)}%</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <p class="note">Census 2011 tables C-16 (mother tongue) and C-01 (religion), by the three 2011 taluks. Town-level religion shows in the Inspector for each town.</p>`;
+  } else $('#culturebox').remove();
 
   // ---- apply URL state, then start ----
   function applyHash(first) {

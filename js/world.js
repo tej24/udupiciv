@@ -8,7 +8,7 @@ export const T2B = { Kundapura: 'Kundapura', Bainduru: 'Kundapura', Udupi: 'Udup
 export const BN = { Kundapura: 'Kundapura', Udupi: 'Udupi', Karkal: 'Karkala' };
 const F = ['p', 'k', 'lit_n', 'tw', 'farm_n', 'hh', 'm', 'f', 'sc', 'st', 'cl', 'al', 'hi', 'ot'];
 
-export function buildWorld(G, units, cur, L = null, O = null) {
+export function buildWorld(G, units, cur, L = null, O = null, X = {}) {
   const W = { R, HW, HH, AREA };
   W.distR = G.district.map(r => r.map(P));
   W.tal = prep(G.taluks); W.nbr = prep(G.neighbors); W.gps = prep(G.gps); W.hob = prep(G.hobli);
@@ -32,6 +32,18 @@ export function buildWorld(G, units, cur, L = null, O = null) {
   W.vill.forEach(v => units[v.u].polys.push(v));
   units.forEach(u => { const rings = u.polys.flatMap(v => v.rings); u.ak = rings.reduce((a, r) => a + ringArea(r), 0); u.xy = centroid(rings); u.area = u.a > 0 ? u.a : u.ak; });
   W.gpUnits = {}; units.forEach(u => { if (u.gp && u.rural) (W.gpUnits[u.gp] = W.gpUnits[u.gp] || []).push(u); });
+  // Phase 3: Village Directory amenities and land use, religion, mother tongue, 2025 rainfall
+  W.vdOn = !!X.vd; W.culture = X.culture || null; W.rain25 = X.rain25 || null;
+  const dist = v => v === undefined ? null : (typeof v === 'number' ? (v > 0 ? 0 : null) : v === true ? 0 : v === false ? null : { a: 1, b: 2, c: 3 }[v] ?? null);
+  const best = (...vs) => { const d = vs.map(dist).filter(x => x != null); return d.length ? Math.min(...d) : null; };
+  units.forEach(u => {
+    const v = X.vd && X.vd.villages[u.c]; if (!v) return;
+    u.vd = v;
+    u.acc = { school: best(v.sec, v.ssec), health: best(v.phc, v.chc, v.hosp), bank: best(v.bank), primary: best(v.prim) };
+    const has = x => (typeof x === 'number' && x > 0) || x === true;
+    u.svc = [has(v.prim), has(v.sec) || has(v.ssec), has(v.phc) || has(v.phs) || has(v.chc), has(v.bank), has(v.atm), has(v.po) || has(v.spo), has(v.bus), has(v.pds), has(v.anganwadi), has(v.pucca)].filter(Boolean).length;
+    u.sownPct = pct(v.sown, v.area_ha); u.irrPct = pct(v.irrigated, v.sown); u.forestPct = pct(v.forest, v.area_ha);
+  });
 
   // rivers, roads, protected areas: OpenStreetMap when available, otherwise the hand-curated layer
   W.cities = cur.cities.map(c => ({ ...c, k: P(c.ll) }));
@@ -85,6 +97,7 @@ export function buildWorld(G, units, cur, L = null, O = null) {
           : h.elev < 40 ? 'paddy'
           : (c.grass + c.crop + c.bare + c.shrub >= 12) ? 'laterite' : 'woods';
         h.forest = !!h.prot || (c.tree >= 80 && h.elev >= 120);
+        if (LF.pop2025 != null) { h.pop25 = rec[LF.pop2025]; h.pop15 = rec[LF.pop2015]; }
         h.dom = COVER.reduce((a, k) => c[k] > c[a] ? k : a, 'tree');
         const open = COVER.filter(k => k !== 'tree').reduce((a, k) => c[k] > c[a] ? k : a, 'grass');
         h.lc = c.tree >= 90 ? 'dense' : c.tree >= 80 ? 'trees' : open;
@@ -131,6 +144,11 @@ export function buildWorld(G, units, cur, L = null, O = null) {
   W.urban = units.filter(u => u.kind !== 'Village').reduce((a, u) => a + u.p, 0);
   W.agg = key => { const o = {}; land.forEach(h => { const k = key(h); if (!k) return; const a = o[k] = o[k] || { n: 0 }; F.forEach(f => a[f] = (a[f] || 0) + h[f]); a.n++; }); return o; };
   W.TA = W.agg(h => h.tk); W.AA = W.agg(h => h.ac && h.ac.n);
+  W.popNow = land.some(h => h.pop25 != null);
+  if (W.popNow) {
+    W.TP = {}; land.forEach(h => { const t = W.TP[h.tk] = W.TP[h.tk] || { p25: 0, p15: 0, p11: 0 }; t.p25 += h.pop25 || 0; t.p15 += h.pop15 || 0; t.p11 += h.p; });
+    W.T.p25 = land.reduce((a, h) => a + (h.pop25 || 0), 0); W.T.p15 = land.reduce((a, h) => a + (h.pop15 || 0), 0);
+  }
   for (const t of W.tal) t.land = land.filter(h => h.tk === t.n);
   return W;
 }

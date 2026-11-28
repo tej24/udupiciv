@@ -45,7 +45,7 @@ jobs:
         run: python scripts/land/fetch_land.py depth
       - name: Population estimates (WorldPop 2015, 2025)
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 30
         env:
           GDAL_DISABLE_READDIR_ON_OPEN: EMPTY_DIR
           GDAL_HTTP_MAX_RETRY: '5'

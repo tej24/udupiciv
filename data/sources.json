@@ -12,6 +12,32 @@
   "caveats": "2011 is the latest published census. Literacy = literates ÷ population aged 7+. Farm work = cultivators + agricultural labourers (main + marginal) ÷ all workers."
  },
  {
+  "id": "census_vd",
+  "title": "District Census Handbook, Udupi — Part XII-A, Village and Town Directory",
+  "publisher": "Directorate of Census Operations, Karnataka (Census of India 2011)",
+  "vintage": "Census 2011; land use as in 2009",
+  "status": "real",
+  "used_for": [
+   "Village services, Secondary school, Health centre and Bank lenses",
+   "Irrigation, Farmland and Forest land lenses",
+   "Services, drinking water, power, nearest town and land use for each village in the Inspector"
+  ],
+  "caveats": "Covers the 233 villages; towns are in the Town Directory and are not mapped here. a/b/c distances are the census's bands (<5, 5–10, 10+ km). All 233 rows were checked against the census tables for population, households and area, and land-use and irrigation figures add up for every village."
+ },
+ {
+  "id": "census_c01_c16",
+  "title": "Census 2011 tables C-01 (religion) and C-16 (mother tongue), Karnataka",
+  "publisher": "Office of the Registrar General & Census Commissioner, India",
+  "vintage": "Census 2011",
+  "status": "real",
+  "used_for": [
+   "Language & faith tables by 2011 taluk",
+   "Mother tongue lens (largest group per 2011 taluk)",
+   "Religion for each town and rural taluk in the Inspector"
+  ],
+  "caveats": "Mother tongue is published down to the 2011 taluk only. Religion is published for rural taluks and for each town. No lens maps where any one community lives."
+ },
+ {
   "id": "kgis_admin",
   "title": "KGIS administrative boundaries: state, district, taluk, hobli",
   "publisher": "Karnataka Geographic Information System (KGIS), Government of Karnataka",
@@ -34,6 +60,31 @@
    "Each hex takes the village under its centre"
   ],
   "caveats": "Statutory-town and CMC-outgrowth polygons are mapped to their census records by name."
+ },
+ {
+  "id": "ksndmc_2025",
+  "title": "Annual rainfall 2025 by district, taluk and hobli",
+  "publisher": "Karnataka State Natural Disaster Monitoring Centre (KSNDMC)",
+  "vintage": "2025",
+  "status": "real",
+  "used_for": [
+   "Rain 2025 lens",
+   "Normal and 2025 rainfall for each taluk in the Inspector"
+  ],
+  "caveats": "Taluk normals range from 3,757 mm (Kapu) to 5,802 mm (Hebri); district normal 4,535 mm. 2025 was 20% above normal."
+ },
+ {
+  "id": "worldpop",
+  "title": "WorldPop Global2 R2025A, constrained 100 m population",
+  "publisher": "WorldPop, University of Southampton (CC BY 4.0)",
+  "vintage": "2015 and 2025 estimates",
+  "status": "modeled",
+  "used_for": [
+   "2025 estimate in the top bar and its report",
+   "Density 2025 and Growth lenses",
+   "People in 2025 for each hex"
+  ],
+  "caveats": "A machine-learning redistribution of national and state estimates onto 100 m cells, not a census count. Use it for the broad picture; the 2011 census remains the measured figure."
  },
  {
   "id": "kgis_gp",

@@ -1,6 +1,6 @@
 // Inspector panel: a hex, a census unit (village/town), or an area (panchayat, hobli, taluk, constituency).
 import { fmt, pct, esc, ringArea, nearest } from '../util.js';
-import { TER } from '../lenses.js';
+import { TER, ACC, topTongue, BLOCKN } from '../lenses.js';
 const COVERN = { tree: 'trees', shrub: 'shrub', grass: 'grass', crop: 'crops', built: 'built-up', bare: 'bare', water: 'water', wetland: 'wetland', mangrove: 'mangrove' };
 import { RES } from '../render.js';
 
@@ -10,6 +10,35 @@ export function workBar(d) {
   return `<div class="bar">${WK.map(([k, , c]) => `<span style="width:${100 * d[k] / t}%;background:${c}"></span>`).join('')}</div><div class="keys">${WK.map(([k, l, c]) => `<span><i style="background:${c}"></i>${l} ${(100 * d[k] / t).toFixed(0)}%</span>`).join('')}</div>`;
 }
 
+const SVC = [['prim', 'Primary school'], ['sec', 'Secondary school'], ['phc', 'Primary health centre'], ['chc', 'Community health centre'], ['hosp', 'Hospital'], ['pharmacy', 'Medicine shop'],
+  ['bank', 'Bank'], ['atm', 'ATM'], ['po', 'Post office'], ['bus', 'Bus service'], ['rail', 'Railway station'], ['pds', 'Ration (PDS) shop'], ['anganwadi', 'Anganwadi'], ['library', 'Public library'], ['csc', 'Internet / CSC']];
+const DIST = { a: 'under 5 km', b: '5–10 km', c: '10+ km' };
+function svcHTML(u) {
+  const v = u.vd; if (!v) return '';
+  const cell = x => (typeof x === 'number' && x > 0) || x === true ? `<b style="color:#7fd6c8">${typeof x === 'number' && x > 1 ? x : 'yes'}</b>` : DIST[x] ? `<span class="note" style="margin:0">${DIST[x]}</span>` : '<span class="note" style="margin:0">—</span>';
+  const lu = [['forest', 'Forest', '#2f6b3a'], ['sown', 'Sown', '#e6c84a'], ['treecrops', 'Tree crops', '#7a9a5a'], ['nonagri', 'Built & roads', '#c4502a'], ['fallow', 'Fallow & waste', '#b8a898']];
+  const val = k => k === 'fallow' ? v.fallow_old + v.fallow_cur + v.culturable_waste + v.barren + v.pasture : v[k];
+  const tot = v.area_ha || 1;
+  const src = [['irr_canal', 'canals'], ['irr_wells', 'wells'], ['irr_tanks', 'tanks'], ['irr_other', 'other']].filter(([k]) => v[k] > 0).sort((a, b) => v[b[0]] - v[a[0]]);
+  return `<details class="sec" open><summary>Services in the village <span class="note" style="margin:0">${u.svc}/10</span></summary>
+    <dl class="svc">${SVC.map(([k, l]) => `<dt>${l}</dt><dd>${cell(v[k])}</dd>`).join('')}
+    <dt>Drinking water</dt><dd>${[['tap', 'tap'], ['well', 'well'], ['borewell', 'borewell'], ['handpump', 'hand pump']].filter(([k]) => v[k] === true).map(([, l]) => l).join(', ') || '—'}</dd>
+    <dt>Power</dt><dd>${v.pw_all ? 'all uses' : v.pw_dom ? 'domestic' : '—'}</dd>
+    <dt>Nearest town</dt><dd>${esc(v.town)} (${DIST[v.town_dist] || v.town_dist})</dd></dl></details>
+    <details class="sec"><summary>Land use (2009 records)</summary>
+    <div class="bar">${lu.map(([k, , c]) => `<span style="width:${100 * val(k) / tot}%;background:${c}"></span>`).join('')}</div>
+    <div class="keys">${lu.map(([k, l, c]) => `<span><i style="background:${c}"></i>${l} ${(100 * val(k) / tot).toFixed(0)}%</span>`).join('')}</div>
+    <p class="note">Net sown ${fmt(v.sown)} ha, ${pct(v.irrigated, v.sown).toFixed(0)}% irrigated${src.length ? ' (mostly ' + src.map(s => s[1]).slice(0, 2).join(', ') + ')' : ''}.</p></details>`;
+}
+function cultureHTML(W, u) {
+  if (!W.culture) return '';
+  const t = topTongue(W, u.b), tg = W.culture.tongue[u.b], tot = Object.values(tg).reduce((a, x) => a + x.total, 0);
+  const rel = (!u.rural || u.kind === 'Census town') && W.culture.religion.town[u.c] ? [W.culture.religion.town[u.c], u.sn] : [W.culture.religion.block[u.b].Rural, `rural ${BLOCKN[u.b]} taluk (2011)`];
+  const R = rel[0], RL = [['hindu', 'Hindu'], ['muslim', 'Muslim'], ['christian', 'Christian'], ['jain', 'Jain'], ['other', 'Other'], ['not_stated', 'Not stated']];
+  return `<details class="sec"><summary>Language and faith (2011)</summary>
+    <p class="note">Mother tongue, ${esc(BLOCKN[u.b])} taluk (2011): ${Object.entries(tg).slice(0, 4).map(([n, x]) => `${esc(n)} ${(100 * x.total / tot).toFixed(0)}%`).join(', ')}.</p>
+    <p class="note">Religion, ${esc(rel[1])}: ${RL.filter(([k]) => R[k] / R.total >= 0.005).map(([k, l]) => `${l} ${(100 * R[k] / R.total).toFixed(1)}%`).join(', ')}.</p></details>`;
+}
 export function createInspector(el, W, S, R, ctx) {
   const area = list => list.reduce((a, o) => a + o.rings.reduce((b, r) => b + ringArea(r), 0), 0);
   function statsHTML(d, a) {
@@ -27,6 +56,7 @@ export function createInspector(el, W, S, R, ctx) {
       <dt>Type</dt><dd>${esc(u.kind)}</dd><dt>Gram panchayat</dt><dd>${gp}</dd>
       ${h ? `<dt>Hobli · taluk</dt><dd>${esc(h.hob || '')} · ${esc(h.tk)}</dd><dt>Assembly · Lok Sabha</dt><dd>${esc(h.ac ? h.ac.n : '')} · ${esc(h.ac ? W.PCN[h.ac.pc] : '')}</dd>` : ''}
       ${statsHTML(u, u.area)}</dl>${workBar(u)}
+      ${svcHTML(u)}${cultureHTML(W, u)}
       <p class="note">Census code ${esc(u.c)} · KGIS polygon: ${esc(u.shp)}</p>`;
   }
   function inspect(h) {
@@ -41,6 +71,8 @@ export function createInspector(el, W, S, R, ctx) {
       <dt>Rainfall</dt><dd>${fmt(h.rain)} mm/yr${h.rainReal ? '' : ' <span class="chip model">model</span>'}</dd>
       <dt>Land cover</dt><dd>${Object.entries(h.cover).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${COVERN[k]} ${v}%`).join(', ')}</dd>`
       : `<dt>Elevation · rain</dt><dd>~${fmt(h.elev)} m · ~${fmt(h.rain)} mm <span class="chip model">model</span></dd>`}
+      ${h.pop25 != null ? `<dt>People in 2025</dt><dd>~${fmt(h.pop25)} <span class="chip model">estimate</span></dd>` : ''}
+      ${W.rain25 && W.rain25.taluks[h.tk] ? `<dt>Rain 2025 (${esc(h.tk)})</dt><dd>${fmt(W.rain25.taluks[h.tk].actual)} mm, ${W.rain25.taluks[h.tk].dep > 0 ? '+' : ''}${W.rain25.taluks[h.tk].dep}%</dd>` : ''}
       ${h.river ? `<dt>River</dt><dd>${esc(h.river)}</dd>` : ''}${h.prot ? `<dt>Protected</dt><dd>${esc(h.prot)}</dd>` : ''}
       ${h.res ? `<dt>Resource</dt><dd>${RES[h.res][0]}${h.resNamed ? ' (known site)' : ' (typical here)'}</dd>` : ''}</dl>`;
     ctx.changed();
@@ -61,6 +93,9 @@ export function createInspector(el, W, S, R, ctx) {
     const top = [...units].sort((x, y) => y.p - x.p).slice(0, 12);
     if (fly) R.centerOn(f.c2[0], f.c2[1], kind === 'gp' ? Math.max(S.view.s, 16) : Math.max(S.view.s, 10));
     el.innerHTML = `<h3>${esc(f.n)}</h3><dl><dt>Type</dt><dd>${esc(label)}</dd>${statsHTML(d, a)}</dl>${workBar(d)}
+      ${kind === 'tal' && W.TP && W.TP[f.n] ? `<dl class="sub"><dt>Population 2025</dt><dd>~${fmt(W.TP[f.n].p25)} <span class="chip model">estimate</span></dd><dt>Change 2015–2025</dt><dd>${pct(W.TP[f.n].p25 - W.TP[f.n].p15, W.TP[f.n].p15).toFixed(1)}% <span class="chip model">estimate</span></dd></dl>` : ''}
+      ${kind === 'tal' && W.rain25 && W.rain25.taluks[f.n] ? `<dl class="sub"><dt>Normal rainfall</dt><dd>${fmt(W.rain25.taluks[f.n].normal)} mm</dd><dt>Rain in 2025</dt><dd>${fmt(W.rain25.taluks[f.n].actual)} mm (${W.rain25.taluks[f.n].dep > 0 ? '+' : ''}${W.rain25.taluks[f.n].dep}%)</dd></dl>` : ''}
+      ${(() => { const vs = units.filter(u => u.vd); if (!vs.length) return ''; const n = k => vs.filter(u => u.acc[k] === 0).length; return `<p class="note">${vs.length} villages: ${n('school')} have a secondary school, ${n('health')} a health centre, ${n('bank')} a bank (2011).</p>`; })()}
       <p class="note">${kind === 'gp' ? 'Sum of its 2011 villages.' : 'Re-aggregated from 2011 villages inside the KGIS boundary.'}</p>
       <div class="note" style="margin-top:8px">${kind === 'gp' ? 'Villages' : 'Largest places'} (${units.length})</div>
       <ul class="mini">${top.map(u => `<li><button class="lk" data-u="${u.i}">${esc(u.sn)}</button><span>${fmt(u.p)}</span></li>`).join('')}</ul>`;
