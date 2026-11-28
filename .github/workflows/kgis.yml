@@ -1,0 +1,48 @@
+name: Refresh K-GIS layers
+
+# Downloads facility points, roads and water bodies from K-GIS (KSRSAC) map services for Udupi
+# and commits data/kgis.json. Runs monthly and on demand; keeps the previous copy if K-GIS is down.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 4 2 * *'        # monthly, 04:41 UTC on the 2nd
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  kgis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch K-GIS layers
+        timeout-minutes: 25
+        run: python3 scripts/kgis/fetch_kgis.py data/kgis.json build/kgis-report.md
+      - name: Keep the report
+        if: always()
+        run: mkdir -p data/reports && cp build/kgis-report.md data/reports/ 2>/dev/null || true
+      - name: Run checks
+        run: node scripts/check.mjs
+      - name: Commit refreshed data
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add data/kgis.json data/reports/kgis-report.md 2>/dev/null || true
+          git diff --cached --quiet && { echo "no changes"; exit 0; }
+          git commit -m "Refresh K-GIS layers ($(date -u +%F))"
+          git pull --rebase origin main && git push
+      - name: Redeploy the site
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml
