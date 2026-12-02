@@ -3,6 +3,7 @@ import { fmt, pct, esc, ringArea, nearest } from '../util.js';
 import { TER, ACC, topTongue, BLOCKN } from '../lenses.js';
 const COVERN = { tree: 'trees', shrub: 'shrub', grass: 'grass', crop: 'crops', built: 'built-up', bare: 'bare', water: 'water', wetland: 'wetland', mangrove: 'mangrove' };
 import { RES } from '../render.js';
+import { NEAR, FGROUPS } from '../facilities.js';
 
 export const WK = [['cl', 'Cultivators', '#b8dd6a'], ['al', 'Farm labourers', '#e6d36a'], ['hi', 'Household industry', '#f0a052'], ['ot', 'Other work', '#7cc3f0']];
 export function workBar(d) {
@@ -59,6 +60,18 @@ export function createInspector(el, W, S, R, ctx) {
       ${svcHTML(u)}${cultureHTML(W, u)}
       <p class="note">Census code ${esc(u.c)} · KGIS polygon: ${esc(u.shp)}</p>`;
   }
+  function facHTML(h) {
+    if (!W.facOn || !h.inside) return '';
+    const here = (h.fac || []).filter(f => f.g !== 'areas' && f.g !== 'water' || f.k === 'dam');
+    const bus = here.filter(f => f.k === 'busstop'), rest = here.filter(f => f.k !== 'busstop');
+    const by = {}; rest.forEach(f => (by[f.l] = by[f.l] || []).push(f));
+    const list = Object.entries(by).sort((a, b) => b[1].length - a[1].length).map(([l, fs]) => `<li><i style="background:${FGROUPS[fs[0].g][0]}"></i><b>${esc(l)}${fs.length > 1 ? ' ×' + fs.length : ''}</b>: ${fs.slice(0, 4).map(f => esc(f.n) + (f.c && f.k === 'school' ? ` <span class="note" style="margin:0">(${esc(f.c)})</span>` : '')).join('; ')}${fs.length > 4 ? ` and ${fs.length - 4} more` : ''}</li>`).join('');
+    const near = h.near ? Object.entries(NEAR).filter(([k]) => h.near[k]).map(([k, sp]) => { const [d, f] = h.near[k]; return `<dt>${sp.n}</dt><dd>${d < 0.95 ? 'under 1' : d.toFixed(0)} km · ${esc(f.n)}</dd>`; }).join('') : '';
+    return `<details class="sec" open><summary>Facilities (K-GIS)</summary>
+      ${list || bus.length ? `<ul class="fac">${list}${bus.length ? `<li><i style="background:${FGROUPS.transport[0]}"></i><b>Bus stop points ×${bus.length}</b> <span class="note" style="margin:0">(Udupi city network; a stop served by several routes can appear more than once)</span></li>` : ''}</ul>` : '<p class="note">None mapped in this hex.</p>'}
+      ${near ? `<dl class="sub"><dt colspan="2" style="color:var(--ink)">Nearest</dt><dd></dd>${near}</dl>` : ''}
+      <p class="note">Straight-line distances from the hex centre. K-GIS (KSRSAC), downloaded ${esc(W.facDate)}; some records are several years old.</p></details>`;
+  }
   function inspect(h) {
     S.sel = h; S.selArea = null;
     const ll = `${h.lat.toFixed(3)}°N, ${h.lon.toFixed(3)}°E`;
@@ -74,7 +87,7 @@ export function createInspector(el, W, S, R, ctx) {
       ${h.pop25 != null ? `<dt>People in 2025</dt><dd>~${fmt(h.pop25)} <span class="chip model">estimate</span></dd>` : ''}
       ${W.rain25 && W.rain25.taluks[h.tk] ? `<dt>Rain 2025 (${esc(h.tk)})</dt><dd>${fmt(W.rain25.taluks[h.tk].actual)} mm, ${W.rain25.taluks[h.tk].dep > 0 ? '+' : ''}${W.rain25.taluks[h.tk].dep}%</dd>` : ''}
       ${h.river ? `<dt>River</dt><dd>${esc(h.river)}</dd>` : ''}${h.prot ? `<dt>Protected</dt><dd>${esc(h.prot)}</dd>` : ''}
-      ${h.res ? `<dt>Resource</dt><dd>${RES[h.res][0]}${h.resNamed ? ' (known site)' : ' (typical here)'}</dd>` : ''}</dl>`;
+      ${h.res ? `<dt>Resource</dt><dd>${RES[h.res][0]}${h.resNamed ? ' (known site)' : ' (typical here)'}</dd>` : ''}</dl>${facHTML(h)}`;
     ctx.changed();
   }
   function showUnit(u, fly = true) {

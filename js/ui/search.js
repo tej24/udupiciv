@@ -8,6 +8,7 @@ export function createSearch(input, list, W, I, R) {
     ...uniq(W.hob, 'n').map(h => ({ n: h.n, s: 'Hobli', k: 3, go: () => I.showArea('hob', h) })),
     ...W.tal.map(t => ({ n: t.n, s: 'Taluk', k: -1, go: () => I.showArea('tal', t) })),
     ...W.acs.map(a => ({ n: a.n, s: `Assembly constituency · ${W.PCN[a.pc]} Lok Sabha`, k: -1, go: () => I.showArea('ac', a) })),
+    ...(W.fac || []).filter(f => !['busstop', 'checkdam', 'lake', 'atm', 'raingauge'].includes(f.k) && f.n !== f.l).map(f => ({ n: f.n, s: f.l + (f.h && f.h.unit ? ' · ' + f.h.unit.sn : ''), k: 4, go: () => { R.centerOn(f.x, f.y, Math.max(24, R.scale())); I.inspect(f.h); } })),
     ...W.cities.filter(c => !W.units.some(u => u.sn === c.n)).map(c => ({ n: c.n, s: 'Landmark · ' + c.t, k: 0, go: () => { R.centerOn(c.k[0], c.k[1], Math.max(16, R.scale())); I.inspect(R.pickAt(c.k)); } }))
   ];
   items.forEach(it => it.key = (it.n + ' ' + (it.extra || '')).toLowerCase());

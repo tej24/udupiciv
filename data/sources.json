@@ -216,5 +216,19 @@
    "Someshwara Wildlife Sanctuary and the Kudremukh National Park edge (approximate rings, not in OpenStreetMap)"
   ],
   "caveats": "Approximate positions. Named resource sites are real places; scattered coconut, cashew, areca and paddy icons show what is typical for the terrain. Yields are a game-style score, not measurements."
+ },
+ {
+  "id": "kgis",
+  "title": "K-GIS departmental facility layers",
+  "publisher": "Karnataka State Remote Sensing Applications Centre (KSRSAC)",
+  "vintage": "Downloaded 2026-12-02; layers last updated by each department at different times",
+  "status": "real",
+  "url": "https://kgis.ksrsac.in/kgis/",
+  "used_for": [
+   "Facilities layer: 1,137 schools, 1,218 anganwadis, colleges, district and taluk hospitals, 6 community and 63 primary health centres, 340 sub-centres, 364 bank branches, 55 ATMs, police and fire stations, tourist and heritage sites, 9,630 Udupi city bus-stop points, 394 KSRTC stops, railway stations, 16 fish landing centres, check dams, tanks and rain gauges",
+   "Distance lenses: health centre, high school, bank branch, bus stop, police station",
+   "Facilities in the Inspector and facility names in search"
+  ],
+  "caveats": "Each department keeps its own layer and some are several years old: the bank list predates the 2019–20 mergers (Syndicate, Corporation and Vijaya Bank still appear). Distances are straight lines from each hex's centre. K-GIS refuses connections from GitHub's servers, so data/kgis.json is refreshed by running scripts/kgis/fetch_kgis.browser.js in a browser in India."
  }
 ]

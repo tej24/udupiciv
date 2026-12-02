@@ -1,12 +1,13 @@
 // Canvas renderer: hexes, overlays, banners, resources. Owns the view transform.
 import { P, hash, minD, compact } from './util.js';
 import { TER } from './lenses.js';
+import { FGROUPS } from './facilities.js';
 
 export const RES = { fish: ['Fish', '#5fc4e0'], cashew: ['Cashew', '#e0b070'], coconut: ['Coconut', '#8fd070'], areca: ['Arecanut', '#c8d060'], rubber: ['Rubber', '#a0a0a0'], paddy: ['Paddy', '#e6d36a'], granite: ['Granite', '#c9c3d6'], jasmine: ['Jasmine', '#ffffff'], power: ['Power', '#ffd23f'], tiles: ['Clay tiles', '#d9653b'] };
 export const YC = { f: '#b8dd6a', p: '#f0a052', g: '#e8c35a', s: '#7cc3f0', c: '#c49cf0' };
 export const LAYERS = [
   ['rivers', 'Rivers & streams', 1], ['water', 'Lakes & estuaries', 1], ['roads', 'Roads', 1], ['rail', 'Konkan Railway & stations', 1], ['protected', 'Protected areas', 1],
-  ['cities', 'City banners', 1], ['resources', 'Resources', 1],
+  ['cities', 'City banners', 1], ['resources', 'Resources', 1], ['facilities', 'Schools, health, banks, police (K-GIS)', 1], ['busstops', 'Bus stops (K-GIS)', 0],
   ['villages', 'Village borders (zoomed in)', 1], ['taluks', 'Taluk borders', 1], ['wards', 'Udupi city wards (street zoom)', 1], ['grid', 'Hex outlines', 1]
 ];
 const ROADS = { trunk: [5, '#f5e2b0', 6], motorway: [5, '#f5e2b0', 6], primary: [3.5, '#efe0c0', 7], secondary: [2.5, '#e6dccb', 10], tertiary: [1.5, '#d9d2c5', 16] };
@@ -88,6 +89,23 @@ export function createRenderer(cv, wrap, W, S, LENS) {
     if (villLabels) W.units.forEach(u => { if (z > 30 && (u.kind === 'City (CMC)' || u.kind === 'CMC outgrowth')) return; if (!u.tiny || z > 34) label(u.sn, sx(u.xy[0]), sy(u.xy[1]), '11px Inter'); });
     if (Ly.wards && z > 30) W.wards.forEach(wd => label(`${wd.no} ${wd.n}`, sx(wd.c2[0]), sy(wd.c2[1]), '11px Inter'));
     if (Ly.resources && z > 9) for (const hx of W.hexes) if (hx.res && (hx.resNamed || z > 13)) resIcon(hx.res, sx(hx.x) + m * .38, sy(hx.y) + m * .38, Math.max(5, m * .26));
+    if (W.facOn && (Ly.facilities || Ly.busstops) && z > 10) {
+      const show = f => f.g === 'transport' ? Ly.busstops && (f.k !== 'busstop' || z > 16) : Ly.facilities && f.g !== 'areas' && f.g !== 'water' && (z > 16 || !['anganwadi', 'subc', 'atm', 'school'].includes(f.k));
+      const r = Math.max(2, Math.min(5, z / 6));
+      for (const f of W.fac) { if (!show(f)) continue; const X = sx(f.x), Y = sy(f.y); if (X < -10 || Y < -10 || X > cv.width || Y > cv.height) continue;
+        ctx.beginPath(); ctx.arc(X, Y, f.k === 'busstop' ? r * .6 : r, 0, 7); ctx.fillStyle = FGROUPS[f.g][0]; ctx.fill(); ctx.strokeStyle = 'rgba(10,20,20,.9)'; ctx.lineWidth = 1; ctx.stroke(); }
+      if (z > 40 && Ly.facilities) {
+        const boxes = [], big = ['dh', 'th', 'chc', 'phc', 'tertiary', 'medcollege', 'police', 'fire', 'coastal', 'fishland', 'tourist', 'monument2', 'heritage2', 'engineering', 'degree', 'degree_govt', 'polytechnic'];
+        ctx.font = '10px Inter';
+        for (const pass of [0, 1]) for (const f of W.fac) {
+          if (pass === 0 ? !big.includes(f.k) : big.includes(f.k) || z < 60 || !['school', 'bank', 'subc'].includes(f.k)) continue;
+          const X = sx(f.x), Y = sy(f.y) - 8; if (X < 0 || Y < 0 || X > wrap.clientWidth || Y > wrap.clientHeight) continue;
+          const t = f.n.replace(/^(Primary Health Center|SubCenter|Community Health Center|Tourism Sites), /, '').replace(/, Udupi$/, ''), w = ctx.measureText(t).width / 2 + 3;
+          if (boxes.some(([x0, y0, x1, y1]) => X - w < x1 && X + w > x0 && Y - 9 < y1 && Y + 3 > y0)) continue;
+          boxes.push([X - w, Y - 9, X + w, Y + 3]); label(t, X, Y, '10px Inter');
+        }
+      }
+    }
     if (S.sel) { hexPath(S.sel, 1); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke(); }
     ctx.font = 'italic 13px Inter'; ctx.fillStyle = 'rgba(220,235,225,.6)'; ctx.textAlign = 'center';
     [['Arabian Sea', [74.55, 13.45]], ['Uttara Kannada', [74.70, 14.0]], ['Shivamogga', [75.08, 13.80]], ['Chikkamagaluru', [75.22, 13.40]], ['Dakshina Kannada', [74.93, 13.05]]].forEach(([n, ll]) => { const [x, y] = P(ll); ctx.fillText(n, sx(x), sy(y)); });

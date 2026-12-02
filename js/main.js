@@ -1,4 +1,5 @@
 // udupiciv entry point: load data, build the world, wire the UI.
+import { addFacilities } from './facilities.js';
 import { fmt, pct, esc, compact } from './util.js';
 import { buildWorld, BN, T2B } from './world.js';
 import { makeLenses, QUICK, GROUPS, TCOL, ACOL } from './lenses.js';
@@ -17,9 +18,9 @@ async function load(name) { const r = await fetch(`data/${name}.json`); if (!r.o
 (async () => {
   let G, U, C, SRC;
   let L = null, O = null, X = {};
-  try { [G, U, C, SRC] = await Promise.all(['geo', 'units', 'curated', 'sources'].map(load)); [L, O, X.vd, X.culture, X.rain25] = await Promise.all(['land', 'osm', 'vd', 'culture', 'rain2025'].map(n => load(n).catch(() => null))); }
+  try { [G, U, C, SRC] = await Promise.all(['geo', 'units', 'curated', 'sources'].map(load)); [L, O, X.vd, X.culture, X.rain25, X.kgis] = await Promise.all(['land', 'osm', 'vd', 'culture', 'rain2025', 'kgis'].map(n => load(n).catch(() => null))); }
   catch (e) { $('#loading').textContent = 'The map data could not be loaded. Reload the page to try again.'; return; }
-  const W = buildWorld(G, U, C, L, O, X), LENS = makeLenses(W);
+  const W = buildWorld(G, U, C, L, O, X); addFacilities(W, X.kgis); const LENS = makeLenses(W);
   let layers = Object.fromEntries(LAYERS.map(([k, , d]) => [k, !!d]));
   try { Object.assign(layers, JSON.parse(localStorage.getItem('udupiciv.layers') || '{}')); } catch (e) { }
   const S = { lens: 'terrain', view: { s: 8, ox: 0, oy: 0 }, layers, sel: null, selU: null, selArea: null };

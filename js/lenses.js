@@ -1,4 +1,5 @@
 // Lens definitions: how each hex is coloured, plus the legend shown for it.
+import { NEAR } from './facilities.js';
 import { fmt, hash, pct } from './util.js';
 
 export const TER = { coast: ['#e3d28f', 'Beach & coconut belt'], paddy: ['#8fbf4f', 'Coastal plains & paddy'], laterite: ['#b5683f', 'Laterite plateau (open)'], woods: ['#6f9a45', 'Midland plantations & woods'], hills: ['#4f8a3c', 'Hills'], ghats: ['#6f6a5c', 'Western Ghats'], water: ['#3f8fb0', 'Estuary, river & lake'], mangrove: ['#2f6b4f', 'Mangrove'], urban: ['#a8968a', 'Built-up'] };
@@ -71,6 +72,16 @@ export function makeLenses(W) {
     density25: { g: 'people', n: 'Density 2025', chip: 'model', lines: 'vill', col: h => pickB(DB, (h.pop25 || 0) / W.AREA), legend: () => bins(DB, ' people/km² (2025 estimate)', 0) + note('2011 census carried forward with WorldPop R2025A: WorldPop gives where people live inside each taluk and the 2015–2025 growth; each taluk is scaled to its census count, because raw WorldPop reads 1.7–3× the census here. An estimate, not a count.') },
     growth: { g: 'people', n: 'Growth', chip: 'model', lines: 'tal', col: h => { const t = W.TP[h.tk]; return t && t.p15 ? pickB(GB, pct(t.p25 - t.p15, t.p15)) : '#555'; }, legend: () => bins(GB, '% change 2015–2025 (estimate)', -5) + note('WorldPop R2025A, 2015 to 2025, by taluk. A modelled estimate, not a census count.') }
   });
+  if (W.facOn) {
+    const NBIN = { health: [2, 4, 6, 10], hs: [2, 4, 6, 10], bank: [1, 3, 5, 8], bus: [0.5, 1, 2, 4], police: [3, 6, 10, 15] };
+    const NCOL = ['#2f8f8a', '#7fbf5a', '#e8c35a', '#d9653b', '#7a2e3a'];
+    for (const [key, spec] of Object.entries(NEAR)) {
+      if (!W.hexes.some(h => h.near && h.near[key])) continue;
+      const B = [...NBIN[key], 1e9].map((v, i) => [v, NCOL[i]]);
+      LZ['near_' + key] = { g: 'life', n: spec.n + ' distance', chip: 'real', lines: 'vill', col: h => h.near && h.near[key] ? pickB(B, h.near[key][0]) : '#3a4a48',
+        legend: () => bins(B, ' km', 0) + note(`Straight-line distance from the middle of each hex to the nearest ${spec.what}: ${fmt(W.fac.filter(f => spec.keys.includes(f.k) && (!spec.test || spec.test(f))).length)} in the district. K-GIS (KSRSAC), downloaded ${W.facDate}. Roads and rivers make real trips longer.`) };
+    }
+  }
   if (!W.real) { delete LZ.cover; delete LZ.trees; delete LZ.builtup; }
   return LZ;
 }

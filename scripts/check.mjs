@@ -4,6 +4,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { buildWorld } from '../js/world.js';
+import { addFacilities } from '../js/facilities.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const read = f => JSON.parse(readFileSync(join(root, f), 'utf8'));
@@ -17,7 +18,7 @@ for (const f of walk(join(root, 'js'))) { try { execFileSync(process.execPath, [
 // 2. data files load and have the expected shape
 const G = read('data/geo.json'), U = read('data/units.json'), C = read('data/curated.json'), SRC = read('data/sources.json');
 const opt = f => { try { return read(f); } catch (e) { return null; } };
-const L = opt('data/land.json'), O = opt('data/osm.json'), VD = opt('data/vd.json'), CU = opt('data/culture.json'), R25 = opt('data/rain2025.json');
+const L = opt('data/land.json'), O = opt('data/osm.json'), VD = opt('data/vd.json'), CU = opt('data/culture.json'), R25 = opt('data/rain2025.json'), KG = opt('data/kgis.json');
 ok(U.length === 259, `259 census units (got ${U.length})`);
 ok(G.taluks.length === 7 && G.ac.length === 5, '7 taluks and 5 assembly constituencies');
 ok(new Set(G.gps.map(g => g.c)).size === 156, '156 distinct gram panchayats');
@@ -73,6 +74,17 @@ if (R25) ok(Object.keys(R25.taluks).length === 7 && W.tal.every(t => R25.taluks[
 if (R25 && W.rainCal) ok(W.tal.every(t => { const hs = W.land.filter(h => h.tk === t.n && h.rainReal); return Math.abs(hs.reduce((a, h) => a + h.rain, 0) / hs.length - R25.taluks[t.n].normal) < 15; }), 'calibrated rainfall matches each KSNDMC taluk normal');
 if (W.popNow) ok(W.tal.every(t => Math.abs(W.TP[t.n].p15 - W.TP[t.n].p11) < 1), 'WorldPop 2015 anchored to each taluk\'s 2011 census count');
 if (W.popNow) ok(W.T.p25 > 1.0e6 && W.T.p25 < 1.6e6, `WorldPop 2025 estimate plausible (${Math.round(W.T.p25)})`);
+
+// 9. K-GIS facility points (fetched from a browser in India; see scripts/kgis/fetch_kgis.browser.js)
+if (KG) {
+  addFacilities(W, KG);
+  const n = k => W.facCount[k] || 0;
+  ok(n('school') > 900 && n('school') < 1500, `K-GIS schools in district: ${n('school')}`);
+  ok(n('phc') > 40 && n('phc') < 90 && n('dh') === 1, `K-GIS primary health centres: ${n('phc')}, district hospital: ${n('dh')}`);
+  ok(W.fac.every(f => f.h && f.h.inside), 'every K-GIS point sits on a district hex');
+  const far = W.land.filter(h => h.near && h.near.health && h.near.health[0] > 20).length;
+  ok(W.land.every(h => h.near && h.near.health) && far < 20, `every land hex has a nearest health centre (${far} over 20 km)`);
+}
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

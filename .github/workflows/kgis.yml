@@ -1,11 +1,10 @@
 name: Refresh K-GIS layers
 
-# Downloads facility points, roads and water bodies from K-GIS (KSRSAC) map services for Udupi
-# and commits data/kgis.json. Runs monthly and on demand; keeps the previous copy if K-GIS is down.
+# Downloads facility points from K-GIS (KSRSAC) map services for Udupi and commits data/kgis.json.
+# On demand only: K-GIS refused GitHub's runners in Nov 2026 (timeouts, connection refused), so the
+# working refresh is scripts/kgis/fetch_kgis.browser.js run from a browser in India. Try this if that changes.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '41 4 2 * *'        # monthly, 04:41 UTC on the 2nd
 
 permissions:
   contents: write

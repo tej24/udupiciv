@@ -27,11 +27,13 @@ Inspired by Andrej Karpathy's [usaciv](https://karpathy.ai/usaciv/), which does 
 | Daily life | Secondary school / Health centre / Bank | In the village, or the nearest one's distance band | Census 2011 Village Directory |
 | Work & farms | Farm work | Cultivators + agricultural labourers as a share of workers | Census 2011 |
 | Work & farms | Irrigation / Farmland | Irrigated share of sown land; sown share of village area (2009) | Census 2011 Village Directory |
+| Daily life | Health centre / High school / Bank branch / Bus stop / Police station distance | Straight-line distance from each hex to the nearest one | K-GIS facility points |
 | Civic | Panchayats / Constituencies / Taluks | 156 gram panchayats, 5 assembly seats, 7 taluks | KGIS |
 
 - **Map layers** from OpenStreetMap: rivers and streams, lakes and estuaries, NH 66 / NH 169A and state highways down to tertiary roads, the Konkan Railway with its stations, lighthouses, and the Mookambika Wildlife Sanctuary boundary.
 - **Search** (<kbd>/</kbd> or <kbd>Ctrl K</kbd>): every village, town, gram panchayat, hobli, taluk, constituency and landmark.
 - **Inspector:** click a hex for the village under it, with its gram panchayat, hobli, taluk, assembly and Lok Sabha seat and full 2011 census record, plus its services (schools, health, banks, post, bus, rail, ration shop, anganwadi, library, internet), drinking water, power, nearest town and 2009 land use. Panchayats, taluks, hoblis and constituencies get their own summaries.
+- **Facilities:** about 14,000 K-GIS points (schools, anganwadis, colleges, hospitals and health centres, banks, ATMs, police and fire stations, bus stops, railway stations, fish landing centres, tourist and heritage sites, check dams, tanks). They show as coloured dots from district zoom, with names at street zoom, are listed in the Inspector for each hex with the nearest of each kind, and are searchable by name.
 - **Language & faith:** mother tongue and religion by 2011 taluk (Census C-16 and C-01); religion for each town in the Inspector. No lens maps where any one community lives.
 - **Shareable links:** the address keeps the lens, view and selection, for example `#lens=literacy&at=42.5,20.6,18&u=608681`. **Share** copies it.
 - **Minimap**, **Layers** menu (rivers, water, roads, railway, protected areas, banners, resources, village, taluk and ward borders, hex outlines) and keyboard shortcuts (<kbd>?</kbd>).
@@ -105,6 +107,7 @@ The census is from 2011, because India's 2021 census hasn't been published yet. 
 - **Census 2011 District Census Handbook, Part XII-A (Village & Town Directory)**: village amenities and 2009 land use.
 - **Census 2011 tables C-01 and C-16**: religion and mother tongue.
 - **KSNDMC**: taluk rainfall normals and 2025 rainfall.
+- **K-GIS (KSRSAC) departmental map services**: facility points. K-GIS refuses GitHub's servers, so `data/kgis.json` is refreshed by pasting `scripts/kgis/fetch_kgis.browser.js` into the developer console on a K-GIS page in a browser in India.
 - **WorldPop Global2 R2025A** (CC BY 4.0): modelled 2015 and 2025 population.
 - **Copernicus DEM GLO-30** (ESA / Copernicus, AWS Open Data): elevation.
 - **ESA WorldCover 2021 v200** (ESA, CC BY 4.0): land cover.
@@ -142,6 +145,7 @@ data/
   vd.json               Village Directory: services, water, power, nearest town, land use (233 villages)
   culture.json          religion (C-01) and mother tongue (C-16) by 2011 taluk and town
   rain2025.json         KSNDMC normals and 2025 rainfall by taluk and hobli
+  kgis.json             K-GIS facility points: [lon, lat, name, K-GIS village id, category, PIN, extra] per layer
   reports/              build logs from the last data refresh
 scripts/
   check.mjs             CI checks: syntax, data shape, census totals, hex totals
